@@ -1,15 +1,20 @@
 # AGENTS.md — ScadaHmiWaterTank
 
-Persistent operational rules, workflow gates, and context-engineering standards for AI coding agents working on **ScadaHmiWaterTank**.
+Persistent operational rules, workflow gates, and context-engineering standards for AI coding agents working on **ScadaHmiWaterTank** (**Simple Tank Level Monitoring & Control System**).
 
 ---
 
 ## 1. Project Overview & Tech Stack
 
-- **Project:** `ScadaHmiWaterTank` (SCADA HMI PLC Water Tank desktop application)
-- **Framework & Runtime:** .NET 10 (`net10.0-windows`), WPF (`UseWPF=true`), Windows desktop (`WinExe`)
+- **Application Title:** `Simple Tank Level Monitoring & Control System` (`ScadaHmiWaterTank`)
+- **Repository Scope:** WPF/C# SCADA-HMI desktop application **only** (the CODESYS PLC and FactoryForge simulation live in a separate repository and are excluded from this codebase)
+- **Framework & Runtime:** .NET 10 LTS (`net10.0-windows`), WPF (`UseWPF=true`), Windows desktop (`WinExe`)
 - **Language Settings:** C# with `<Nullable>enable</Nullable>` and `<ImplicitUsings>enable</ImplicitUsings>`
+- **Architecture & UI:** MVVM (`CommunityToolkit.Mvvm`), Dependency Injection (`Microsoft.Extensions.DependencyInjection`), Service Layer + Repository Pattern, `/Common` custom exceptions, Windows 11-inspired WPF Fluent Theme, Bento Box reorderable dashboard
+- **Integration & Persistence:** Modbus TCP client (governed by `PLC_SCADA_Integration_Contract.md`), local SQLite database (10-second historical logging, migrations, consistent backup to Windows Downloads)
+- **Testing & Release:** `xUnit` (unit tests), `Reqnroll` (BDD scenarios), GitHub Actions CI/CD publishing a standalone Windows executable via GitHub Releases
 - **Solution & Project Files:** `ScadaHmiWaterTank.slnx`, `ScadaHmiWaterTank.csproj`
+- **Project Constitution (`specs/`):** `specs/mission.md`, `specs/tech-stack.md`, `specs/roadmap.md`
 - **Skills Directory:** `.agents/skills/` (indexed in `skills-lock.json`)
 
 ### Repository Layout
@@ -20,6 +25,7 @@ ScadaHmiWaterTank.csproj     # WPF project configuration
 App.xaml / App.xaml.cs       # Application entry point & global resources
 MainWindow.xaml / .cs        # Main HMI window
 AssemblyInfo.cs              # WPF theme assembly metadata
+specs/                       # Project constitution (mission, tech-stack, roadmap)
 .agents/skills/              # Project-local agent skills
 ```
 
@@ -28,6 +34,7 @@ AssemblyInfo.cs              # WPF theme assembly metadata
 - **Build:** `dotnet build`
 - **Test:** `dotnet test`
 - **Run:** `dotnet run`
+- **Publish (Standalone Windows Executable):** `dotnet publish`
 - **Dependency Security Inspection:** `socket` (Socket CLI)
 - **Library Documentation Lookup:** `ctx7` (Context7 CLI, e.g., `npx ctx7@latest library <name> "<query>"` / `npx ctx7@latest docs <libraryId> "<query>"`)
 
