@@ -231,6 +231,8 @@ internal sealed class FakeDataLoggingService : IDataLoggingService
 
     public event EventHandler<DataLoggingException>? LoggingFailed;
 
+    public event EventHandler? LoggingSucceeded;
+
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         StartCount++;
@@ -253,6 +255,11 @@ internal sealed class FakeDataLoggingService : IDataLoggingService
     public void RaiseFailure(DataLoggingException exception)
     {
         LoggingFailed?.Invoke(this, exception);
+    }
+
+    public void RaiseSucceeded()
+    {
+        LoggingSucceeded?.Invoke(this, EventArgs.Empty);
     }
 }
 

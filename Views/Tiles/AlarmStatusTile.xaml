@@ -3,60 +3,114 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
-
-        <Grid Grid.Row="1" Margin="0,12,0,0">
+        <!-- Annunciator Beacon & Summary -->
+        <Grid Grid.Row="0" VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Ellipse Width="58" Height="58" VerticalAlignment="Center">
-                <Ellipse.Style>
-                    <Style TargetType="Ellipse">
-                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <!-- Outer Halo + Beacon Badge (distinct shape & icon, never color alone) -->
+            <Border Grid.Column="0"
+                    Width="62"
+                    Height="62"
+                    CornerRadius="31"
+                    BorderThickness="2"
+                    VerticalAlignment="Center">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource StatusSuccessSoftBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource StatusSuccessBorderBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding AlarmActive}" Value="True">
-                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Ellipse.Style>
-            </Ellipse>
+                </Border.Style>
 
-            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding StatusText}" FontSize="24" FontWeight="SemiBold" />
-                <Grid Margin="0,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Tank fault"
-                               Style="{StaticResource FieldLabelStyle}"
-                               Margin="0" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding FaultText}"
-                               HorizontalAlignment="Right"
-                               FontWeight="SemiBold" />
-                </Grid>
-                <Grid Margin="0,4,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="High level"
-                               Style="{StaticResource FieldLabelStyle}"
-                               Margin="0" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding HighLevelText}"
-                               HorizontalAlignment="Right"
-                               FontWeight="SemiBold" />
-                </Grid>
+                <TextBlock FontFamily="Segoe Fluent Icons"
+                           FontSize="24"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="&#xE73E;" />
+                            <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HighLevelAlarm}" Value="True">
+                                    <Setter Property="Text" Value="&#xE7BA;" />
+                                    <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding TankFault}" Value="True">
+                                    <Setter Property="Text" Value="&#xEA39;" />
+                                    <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusText}" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding AlarmCodeText}"
+                           FontSize="12"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,2,0,0" />
             </StackPanel>
+        </Grid>
+
+        <!-- PLC Alarm Flags Breakdown -->
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="8" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" CornerRadius="6" Padding="10,6" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TankFault}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <TextBlock Text="Tank fault" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding FaultText}" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="2" CornerRadius="6" Padding="10,6" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HighLevelAlarm}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <TextBlock Text="High level" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding HighLevelText}" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" />
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Models;
@@ -15,6 +17,8 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly ITankMonitoringService _monitoringService;
         private readonly IUiDispatcher _dispatcher;
         private readonly TimeProvider _timeProvider;
+        private readonly BatchObservableCollection<TrendPoint> _points = new();
+        private bool _disposed;
 
         public TrendViewModel(
             ITankLogRepository repository,
@@ -29,7 +33,7 @@ namespace ScadaHmiWaterTank.ViewModels
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher,
             TimeProvider timeProvider)
-            : base("trend", "Tank level trend", 2)
+            : base("trend", "Tank level trend (10 min)", 2, "\uE9D9")
         {
             ArgumentNullException.ThrowIfNull(repository);
             ArgumentNullException.ThrowIfNull(monitoringService);
@@ -43,7 +47,16 @@ namespace ScadaHmiWaterTank.ViewModels
             _monitoringService.SnapshotUpdated += OnSnapshotUpdated;
         }
 
-        public ObservableCollection<TrendPoint> Points { get; } = [];
+        public ObservableCollection<TrendPoint> Points => _points;
+
+        [ObservableProperty]
+        private double _alarmThreshold = 80.0;
+
+        [ObservableProperty]
+        private string _latestLevelText = "—";
+
+        [ObservableProperty]
+        private string _sampleCountText = "0 samples";
 
         [ObservableProperty]
         private string _errorMessage = string.Empty;
@@ -53,23 +66,32 @@ namespace ScadaHmiWaterTank.ViewModels
             try
             {
                 var now = _timeProvider.GetUtcNow();
-                var rows = await _repository.QueryAsync(now - TrendWindow, now);
+                var cutoff = now - TrendWindow;
+                var rows = await _repository.QueryAsync(cutoff, now);
 
                 _dispatcher.Invoke(() =>
                 {
-                    Points.Clear();
-                    foreach (var row in rows.OrderBy(row => row.Timestamp))
+                    var initial = rows
+                        .Where(row => row.Timestamp >= cutoff && double.IsFinite(row.TankLevel))
+                        .OrderBy(row => row.Timestamp)
+                        .Select(row => new TrendPoint(row.Timestamp, row.TankLevel))
+                        .ToList();
+
+                    if (_monitoringService.CurrentSnapshot is { } snapshot
+                        && double.IsFinite(snapshot.TankLevel))
                     {
-                        if (row.Timestamp >= now - TrendWindow)
+                        var timestamp = snapshot.Timestamp == default ? now : snapshot.Timestamp;
+                        if (initial.Count == 0 || timestamp - initial[^1].Timestamp >= LivePointInterval)
                         {
-                            Points.Add(new TrendPoint(row.Timestamp, row.TankLevel));
+                            initial.Add(new TrendPoint(timestamp, snapshot.TankLevel));
                         }
+
+                        UpdateThreshold(snapshot);
                     }
 
-                    if (_monitoringService.CurrentSnapshot is { } snapshot)
-                    {
-                        AddLivePoint(snapshot, now);
-                    }
+                    _points.ReplaceAll(initial);
+                    UpdateSummaryLabels();
+                    ErrorMessage = string.Empty;
                 });
             }
             catch (Exception exception)
@@ -80,6 +102,12 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
         }
 
@@ -88,8 +116,17 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() =>
             {
                 var now = _timeProvider.GetUtcNow();
+                UpdateThreshold(snapshot);
                 AddLivePoint(snapshot, now);
             });
+        }
+
+        private void UpdateThreshold(TankSnapshot snapshot)
+        {
+            if (double.IsFinite(snapshot.AlarmThreshold))
+            {
+                AlarmThreshold = Math.Clamp(snapshot.AlarmThreshold, 0.0, 100.0);
+            }
         }
 
         private void AddLivePoint(TankSnapshot snapshot, DateTimeOffset now)
@@ -100,17 +137,43 @@ namespace ScadaHmiWaterTank.ViewModels
             }
 
             var timestamp = snapshot.Timestamp == default ? now : snapshot.Timestamp;
-            if (Points.Count > 0 && timestamp - Points[^1].Timestamp < LivePointInterval)
+            if (_points.Count > 0 && timestamp - _points[^1].Timestamp < LivePointInterval)
             {
                 return;
             }
 
-            Points.Add(new TrendPoint(timestamp, snapshot.TankLevel));
+            _points.Add(new TrendPoint(timestamp, snapshot.TankLevel));
 
             var cutoff = timestamp - TrendWindow;
-            while (Points.Count > 0 && Points[0].Timestamp < cutoff)
+            while (_points.Count > 0 && _points[0].Timestamp < cutoff)
             {
-                Points.RemoveAt(0);
+                _points.RemoveAt(0);
+            }
+
+            UpdateSummaryLabels();
+        }
+
+        private void UpdateSummaryLabels()
+        {
+            var count = _points.Count;
+            SampleCountText = count == 1 ? "1 sample" : $"{count} samples";
+            LatestLevelText = count > 0 ? $"{_points[^1].TankLevel:0.0} %" : "—";
+        }
+
+        private sealed class BatchObservableCollection<T> : ObservableCollection<T>
+        {
+            public void ReplaceAll(IEnumerable<T> items)
+            {
+                CheckReentrancy();
+                Items.Clear();
+                foreach (var item in items)
+                {
+                    Items.Add(item);
+                }
+
+                OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+                OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+                OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
             }
         }
     }

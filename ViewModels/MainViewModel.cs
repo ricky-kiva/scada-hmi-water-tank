@@ -42,6 +42,7 @@ namespace ScadaHmiWaterTank.ViewModels
             _databaseInitializer = databaseInitializer;
             _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
             _loggingService.LoggingFailed += OnLoggingFailed;
+            _loggingService.LoggingSucceeded += OnLoggingSucceeded;
 
             foreach (var tile in _allTiles)
             {
@@ -229,6 +230,7 @@ namespace ScadaHmiWaterTank.ViewModels
             _disposed = true;
             _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
             _loggingService.LoggingFailed -= OnLoggingFailed;
+            _loggingService.LoggingSucceeded -= OnLoggingSucceeded;
         }
 
         [RelayCommand]
@@ -359,6 +361,19 @@ namespace ScadaHmiWaterTank.ViewModels
             {
                 HasStatusAlert = true;
                 StatusText = $"Logging failed: {exception.Message}";
+            });
+        }
+
+        private void OnLoggingSucceeded(object? sender, EventArgs e)
+        {
+            _dispatcher.Invoke(() =>
+            {
+                IsLoggingActive = _loggingService.IsRunning;
+                if (IsConnected && StatusText.StartsWith("Logging failed:", StringComparison.Ordinal))
+                {
+                    HasStatusAlert = false;
+                    StatusText = "PLC connected.";
+                }
             });
         }
     }

@@ -291,6 +291,32 @@ public sealed class AlarmStatusViewModelTests
 
         Assert.False(viewModel.AlarmActive);
         Assert.Equal("Normal", viewModel.StatusText);
+        Assert.Equal("Code 0", viewModel.AlarmCodeText);
+    }
+
+    [Fact]
+    public void Snapshot_ExposesAlarmCodeAndDistinctClearLabels()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new AlarmStatusViewModel(monitoring, new ImmediateUiDispatcher());
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Alarm = new AlarmState
+            {
+                TankFault = false,
+                HighLevelAlarm = true,
+                AlarmActive = true,
+                Code = AlarmCode.HighLevelAlarm
+            }
+        });
+
+        Assert.True(viewModel.AlarmActive);
+        Assert.True(viewModel.HighLevelAlarm);
+        Assert.False(viewModel.TankFault);
+        Assert.Equal("Code 1", viewModel.AlarmCodeText);
+        Assert.Equal("Clear", viewModel.FaultText);
+        Assert.Equal("Active", viewModel.HighLevelText);
     }
 }
 

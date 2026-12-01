@@ -103,6 +103,36 @@ public sealed class DataLoggingServiceTests
 
         Assert.False(service.IsRunning);
     }
+
+    [Fact]
+    public async Task InsertSuccess_AfterFailure_RaisesLoggingSucceeded()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        monitoring.SetConnected(true);
+        monitoring.RaiseSnapshot(new TankSnapshot { TankLevel = 42 });
+        var repository = new FakeTankLogRepository
+        {
+            Failure = new DatabaseOperationException("busy")
+        };
+        await using var service = new DataLoggingService(
+            monitoring,
+            repository,
+            TimeSpan.FromMilliseconds(20));
+
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var succeeded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.LoggingFailed += (_, _) => failed.TrySetResult();
+        service.LoggingSucceeded += (_, _) => succeeded.TrySetResult();
+
+        await service.StartAsync();
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        repository.Failure = null;
+        await succeeded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await service.StopAsync();
+
+        Assert.NotEmpty(repository.Rows);
+    }
 }
 
 internal sealed class FakeTankLogRepository : ITankLogRepository

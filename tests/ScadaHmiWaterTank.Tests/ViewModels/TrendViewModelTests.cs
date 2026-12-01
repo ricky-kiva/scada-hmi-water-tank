@@ -108,4 +108,79 @@ public sealed class TrendViewModelTests
 
         Assert.Contains("database unavailable", viewModel.ErrorMessage);
     }
+
+    [Fact]
+    public async Task InitializeAsync_BatchesHistoryLoadIntoSingleResetNotification()
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(10));
+        var now = clock.GetUtcNow();
+        var repository = new FakeTankLogRepository();
+        for (var i = 1; i <= 5; i++)
+        {
+            repository.Rows.Add(new TankLogEntry(now.AddMinutes(-i), i * 10, 0, 0, false, false));
+        }
+
+        var viewModel = new TrendViewModel(
+            repository,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            clock);
+
+        var notifications = 0;
+        viewModel.Points.CollectionChanged += (_, _) => notifications++;
+
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(5, viewModel.Points.Count);
+        Assert.Equal(1, notifications);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AfterFailure_ClearsErrorMessage()
+    {
+        var repository = new FakeTankLogRepository
+        {
+            QueryFailure = new InvalidOperationException("locked")
+        };
+        var viewModel = new TrendViewModel(
+            repository,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            new FakeTimeProvider());
+
+        await viewModel.InitializeAsync();
+        Assert.Equal("locked", viewModel.ErrorMessage);
+
+        repository.QueryFailure = null;
+        await viewModel.InitializeAsync();
+        Assert.Equal(string.Empty, viewModel.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Snapshot_UpdatesLatestLevelTextAndThreshold()
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(10));
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new TrendViewModel(
+            new FakeTankLogRepository(),
+            monitoring,
+            new ImmediateUiDispatcher(),
+            clock);
+        await viewModel.InitializeAsync();
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevel = 64.2,
+            AlarmThreshold = 85.0
+        });
+
+        Assert.Equal(85.0, viewModel.AlarmThreshold);
+        Assert.Equal(
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.0} %", 64.2),
+            viewModel.LatestLevelText);
+        Assert.Equal("1 sample", viewModel.SampleCountText);
+    }
 }

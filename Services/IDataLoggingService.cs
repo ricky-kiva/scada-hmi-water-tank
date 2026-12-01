@@ -11,6 +11,8 @@ namespace ScadaHmiWaterTank.Services
 
         event EventHandler<DataLoggingException>? LoggingFailed;
 
+        event EventHandler? LoggingSucceeded;
+
         Task StartAsync(CancellationToken cancellationToken = default);
 
         Task StopAsync();

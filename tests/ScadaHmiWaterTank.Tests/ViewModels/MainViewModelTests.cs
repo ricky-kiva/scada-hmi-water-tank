@@ -211,6 +211,23 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task LoggingSucceeded_AfterFailure_ClearsStatusAlertWhenConnected()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var logging = new FakeDataLoggingService();
+        var viewModel = CreateViewModel(monitoring, logging);
+        await viewModel.InitializeAsync();
+        monitoring.RaiseConnection(true);
+
+        logging.RaiseFailure(new DataLoggingException("busy"));
+        Assert.True(viewModel.HasStatusAlert);
+
+        logging.RaiseSucceeded();
+        Assert.False(viewModel.HasStatusAlert);
+        Assert.Equal("PLC connected.", viewModel.StatusText);
+    }
+
+    [Fact]
     public async Task ApplySettingsAsync_WhenDatabasePreviouslyFailed_RetriesInitializationBeforeLogging()
     {
         var database = new FakeDatabaseInitializer

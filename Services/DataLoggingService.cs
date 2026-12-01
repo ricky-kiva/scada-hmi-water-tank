@@ -55,6 +55,8 @@ namespace ScadaHmiWaterTank.Services
 
         public event EventHandler<DataLoggingException>? LoggingFailed;
 
+        public event EventHandler? LoggingSucceeded;
+
         public Task StartAsync(CancellationToken cancellationToken = default)
         {
             lock (_gate)
@@ -110,19 +112,11 @@ namespace ScadaHmiWaterTank.Services
 
         private async Task RunAsync(CancellationToken cancellationToken)
         {
+            using var timer = new PeriodicTimer(_interval, _timeProvider);
             try
             {
-                while (!cancellationToken.IsCancellationRequested)
+                while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    try
-                    {
-                        await Task.Delay(_interval, _timeProvider, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        break;
-                    }
-
                     var snapshot = _monitoringService.CurrentSnapshot;
                     if (snapshot is null || !_monitoringService.IsConnected)
                     {
@@ -140,6 +134,7 @@ namespace ScadaHmiWaterTank.Services
                     try
                     {
                         await _repository.InsertAsync(entry, cancellationToken).ConfigureAwait(false);
+                        LoggingSucceeded?.Invoke(this, EventArgs.Empty);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
@@ -152,6 +147,9 @@ namespace ScadaHmiWaterTank.Services
                         LoggingFailed?.Invoke(this, loggingException);
                     }
                 }
+            }
+            catch (OperationCanceledException)
+            {
             }
             finally
             {

@@ -9,19 +9,29 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
+        <Grid Grid.Row="0" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Latest" Style="{StaticResource FieldLabelStyle}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding LatestLevelText}" Style="{StaticResource SecondaryMetricStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding SampleCountText}"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Typography.NumeralAlignment="Tabular" />
+        </Grid>
 
         <controls:TrendChart Grid.Row="1"
                              Points="{Binding Points}"
-                             Margin="0,8,0,0"
-                             MinHeight="180"
+                             AlarmThreshold="{Binding AlarmThreshold}"
+                             MinHeight="156"
                              AutomationProperties.Name="Tank level history" />
 
         <TextBlock Grid.Row="2"
                    Text="{Binding ErrorMessage}"
-                   Foreground="#C42B1C"
-                   FontSize="12"
-                   TextWrapping="Wrap"
-                   Margin="0,4,0,0" />
+                   Style="{StaticResource CollapsibleErrorTextStyle}"
+                   Margin="0,6,0,0" />
     </Grid>
 </UserControl>

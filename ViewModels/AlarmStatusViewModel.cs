@@ -8,9 +8,10 @@ namespace ScadaHmiWaterTank.ViewModels
     {
         private readonly ITankMonitoringService _monitoringService;
         private readonly IUiDispatcher _dispatcher;
+        private bool _disposed;
 
         public AlarmStatusViewModel(ITankMonitoringService monitoringService, IUiDispatcher dispatcher)
-            : base("alarm", "Alarm status", 1)
+            : base("alarm", "Alarm status", 1, "\uEA8F")
         {
             ArgumentNullException.ThrowIfNull(monitoringService);
             ArgumentNullException.ThrowIfNull(dispatcher);
@@ -38,13 +39,22 @@ namespace ScadaHmiWaterTank.ViewModels
         private string _statusText = "Normal";
 
         [ObservableProperty]
-        private string _faultText = "Normal";
+        private string _alarmCodeText = "Code 0";
+
+        [ObservableProperty]
+        private string _faultText = "Clear";
 
         [ObservableProperty]
         private string _highLevelText = "Normal";
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
         }
 
@@ -59,7 +69,8 @@ namespace ScadaHmiWaterTank.ViewModels
             TankFault = alarm.TankFault;
             HighLevelAlarm = alarm.HighLevelAlarm;
             StatusText = AlarmActive ? "Alarm active" : "Normal";
-            FaultText = TankFault ? "Active" : "Normal";
+            AlarmCodeText = $"Code {(int)alarm.Code}";
+            FaultText = TankFault ? "Active" : "Clear";
             HighLevelText = HighLevelAlarm ? "Active" : "Normal";
         }
     }
