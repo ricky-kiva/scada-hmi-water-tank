@@ -17,6 +17,7 @@ public sealed class TankSnapshotTests
         Assert.Equal(AlarmCode.None, snapshot.Alarm.Code);
         Assert.Equal((ushort)0, snapshot.PlcHeartbeat);
         Assert.False(snapshot.SimCommsOk);
+        Assert.Equal(80.0, snapshot.AlarmThreshold);
     }
 
     [Fact]
