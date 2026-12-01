@@ -210,6 +210,71 @@ public sealed class MainViewModelTests
         Assert.Contains("disk full", viewModel.StatusText);
     }
 
+    [Fact]
+    public async Task ApplySettingsAsync_WhenDatabasePreviouslyFailed_RetriesInitializationBeforeLogging()
+    {
+        var database = new FakeDatabaseInitializer
+        {
+            Failure = new InvalidOperationException("locked")
+        };
+        var logging = new FakeDataLoggingService();
+        var viewModel = CreateViewModel(logging: logging, database: database);
+        await viewModel.InitializeAsync();
+        Assert.Equal(0, logging.StartCount);
+
+        database.Failure = null;
+        await viewModel.ApplySettingsAsync();
+
+        Assert.Equal(2, database.InitializeCount);
+        Assert.Equal(1, logging.StartCount);
+        Assert.True(viewModel.IsLoggingActive);
+    }
+
+    [Fact]
+    public async Task MoveTileByOffset_MovesTileAndPersistsLayout()
+    {
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+
+        viewModel.MoveTileByOffset("tank", 1);
+
+        Assert.Equal(
+            ["machine", "tank", "fill-drain", "threshold", "alarm", "trend"],
+            viewModel.Tiles.Select(tile => tile.Id));
+        Assert.Equal(1, _settings.SaveCount);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_ExposesEndpointSummary()
+    {
+        _settings.Current = new Settings
+        {
+            ModbusIpAddress = "10.10.1.5",
+            ModbusPort = 1502,
+            PollingIntervalMs = 300
+        };
+        var viewModel = CreateViewModel();
+
+        await viewModel.InitializeAsync();
+
+        Assert.Equal("10.10.1.5:1502 (300 ms)", viewModel.EndpointSummary);
+    }
+
+    [Fact]
+    public void Dispose_UnsubscribesFromServiceEvents()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var logging = new FakeDataLoggingService();
+        var viewModel = CreateViewModel(monitoring, logging);
+
+        viewModel.Dispose();
+        monitoring.RaiseConnection(true);
+        logging.RaiseFailure(new DataLoggingException("ignored"));
+
+        Assert.False(viewModel.IsConnected);
+        Assert.Equal("Ready", viewModel.StatusText);
+    }
+
     private MainViewModel CreateViewModel(
         FakeTankMonitoringService? monitoring = null,
         FakeDataLoggingService? logging = null,

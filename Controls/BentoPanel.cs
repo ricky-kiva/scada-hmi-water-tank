@@ -16,6 +16,7 @@ namespace ScadaHmiWaterTank.Controls
             new FrameworkPropertyMetadata(1, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
         private readonly List<(UIElement Child, Rect Bounds)> _arrangedChildren = [];
+        private readonly List<int> _spanBuffer = [];
 
         public static int GetSpan(DependencyObject element)
         {
@@ -30,11 +31,14 @@ namespace ScadaHmiWaterTank.Controls
         protected override Size MeasureOverride(Size availableSize)
         {
             var width = double.IsInfinity(availableSize.Width) ? 800.0 : availableSize.Width;
-            var spans = InternalChildren
-                .Cast<UIElement>()
-                .Select(GetSpan)
-                .ToList();
-            var (bounds, totalHeight) = BentoLayout.Calculate(width, spans);
+
+            _spanBuffer.Clear();
+            foreach (UIElement child in InternalChildren)
+            {
+                _spanBuffer.Add(GetSpan(child));
+            }
+
+            var (bounds, totalHeight) = BentoLayout.Calculate(width, _spanBuffer);
 
             _arrangedChildren.Clear();
             for (var index = 0; index < InternalChildren.Count; index++)

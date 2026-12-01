@@ -42,4 +42,17 @@ public sealed class BentoLayoutTests
         Assert.True(bounds[3].Y > 0);
         Assert.Equal(0, bounds[3].X);
     }
+
+    [Fact]
+    public void Calculate_BalancedEightUnitGrid_FillsTwoRowsWithZeroGaps()
+    {
+        var spans = new[] { 1, 1, 2, 1, 1, 2 };
+
+        var (bounds, totalHeight) = BentoLayout.Calculate(1117.6, spans);
+
+        var columnWidth = (1117.6 - 3 * BentoLayout.Gap) / 4;
+        Assert.Equal(3, bounds.Count(bound => bound.Y == 0));
+        Assert.Equal(3, bounds.Count(bound => bound.Y > 0));
+        Assert.Equal(columnWidth * 2 + BentoLayout.Gap, totalHeight, precision: 3);
+    }
 }

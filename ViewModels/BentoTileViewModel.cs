@@ -5,9 +5,9 @@ namespace ScadaHmiWaterTank.ViewModels
     /// <summary>
     /// Base item rendered by the Bento dashboard. Instances are ordered by the persisted layout.
     /// </summary>
-    public abstract class BentoTileViewModel : ObservableObject
+    public abstract partial class BentoTileViewModel : ObservableObject
     {
-        protected BentoTileViewModel(string id, string title, int span)
+        protected BentoTileViewModel(string id, string title, int span, string iconGlyph = "\uE8A1")
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -22,6 +22,7 @@ namespace ScadaHmiWaterTank.ViewModels
             Id = id;
             Title = title;
             Span = span;
+            IconGlyph = iconGlyph;
         }
 
         public string Id { get; }
@@ -29,5 +30,10 @@ namespace ScadaHmiWaterTank.ViewModels
         public string Title { get; }
 
         public int Span { get; }
+
+        public string IconGlyph { get; }
+
+        [ObservableProperty]
+        private bool _isDragTarget;
     }
 }

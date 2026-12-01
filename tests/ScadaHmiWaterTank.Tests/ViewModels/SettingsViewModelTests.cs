@@ -113,4 +113,81 @@ public sealed class SettingsViewModelTests
         Assert.Equal(0, _settings.SaveCount);
         Assert.NotEmpty(viewModel.ValidationMessage);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("70000")]
+    public void Save_InvalidPortText_DoesNotPersistAndShowsValidationMessage(string portText)
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = portText,
+            PollingIntervalText = "250",
+            BackupExportPath = @"D:\Exports"
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(0, _settings.SaveCount);
+        Assert.Contains("port", viewModel.ValidationMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("fast")]
+    [InlineData("199")]
+    public void Save_InvalidPollingIntervalText_DoesNotPersistAndShowsValidationMessage(string pollingText)
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = "502",
+            PollingIntervalText = pollingText,
+            BackupExportPath = @"D:\Exports"
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(0, _settings.SaveCount);
+        Assert.Contains("200", viewModel.ValidationMessage);
+    }
+
+    [Fact]
+    public void Save_ValidTextInputs_UpdatesNumericPropertiesAndPersists()
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "10.1.2.3",
+            ModbusPortText = "1502",
+            PollingIntervalText = "300",
+            BackupExportPath = @"D:\Exports"
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(1, _settings.SaveCount);
+        Assert.Equal(1502, viewModel.ModbusPort);
+        Assert.Equal(300, viewModel.PollingIntervalMs);
+        Assert.Equal(1502, _settings.Current.ModbusPort);
+        Assert.Equal(300, _settings.Current.PollingIntervalMs);
+    }
+
+    [Fact]
+    public void Save_InvalidPathCharacters_DoesNotPersist()
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = "502",
+            PollingIntervalText = "250",
+            BackupExportPath = "bad\0path"
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(0, _settings.SaveCount);
+        Assert.NotEmpty(viewModel.ValidationMessage);
+    }
 }

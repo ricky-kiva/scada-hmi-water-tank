@@ -1,37 +1,243 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.MergedDictionaries>
-        <!-- Fluent.xaml only carries control styles; the Light/Dark dictionaries define the color brushes. -->
         <ResourceDictionary Source="pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Light.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- Precision Control-Room Fluent Palette Tokens -->
+    <SolidColorBrush x:Key="DashboardCanvasBrush" Color="#F3F5F8" />
+    <SolidColorBrush x:Key="TileSurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TileSubtleSurfaceBrush" Color="#F6F8FB" />
+    <SolidColorBrush x:Key="TileBorderBrush" Color="#DCE2EC" />
+    <SolidColorBrush x:Key="TileDropHighlightBrush" Color="#0067C0" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#151B26" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#526075" />
+
+    <SolidColorBrush x:Key="TelemetryAccentBrush" Color="#0067C0" />
+    <SolidColorBrush x:Key="TelemetryAccentSoftBrush" Color="#EBF4FD" />
+    <SolidColorBrush x:Key="TelemetryAccentBorderBrush" Color="#B6D6F5" />
+
+    <SolidColorBrush x:Key="StatusSuccessBrush" Color="#107C41" />
+    <SolidColorBrush x:Key="StatusSuccessSoftBrush" Color="#E8F5EE" />
+    <SolidColorBrush x:Key="StatusSuccessBorderBrush" Color="#A7DFBE" />
+
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="#B45309" />
+    <SolidColorBrush x:Key="StatusWarningSoftBrush" Color="#FEF3C7" />
+    <SolidColorBrush x:Key="StatusWarningBorderBrush" Color="#F6D58E" />
+
+    <SolidColorBrush x:Key="StatusCriticalBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="StatusCriticalSoftBrush" Color="#FDECEC" />
+    <SolidColorBrush x:Key="StatusCriticalBorderBrush" Color="#F3B8B2" />
+
+    <!-- Default Typography -->
     <Style TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
+    <!-- Bento Tile Surface & Chrome -->
     <Style x:Key="TileCardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{StaticResource TileSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="16" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsDragTarget}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource TileDropHighlightBrush}" />
+                <Setter Property="BorderThickness" Value="2" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="TileTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="TileHeaderIconStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <Style x:Key="TileGripButtonStyle" TargetType="Border">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeAll" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Telemetry & Labels -->
+    <Style x:Key="TelemetryReadoutStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
+
+    <Style x:Key="SecondaryMetricStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>
 
     <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
 
+    <Style x:Key="ErrorTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextTrimming" Value="None" />
+    </Style>
+
+    <!-- Status Pills & Badges -->
+    <Style x:Key="HeaderChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource TileSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="10,5" />
+    </Style>
+
+    <Style x:Key="RecessedPanelStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,8" />
+    </Style>
+
+    <!-- Dialog Typography & Sections -->
     <Style x:Key="DialogTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,0,0,16" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+
+    <Style x:Key="DialogSectionTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <!-- Action Buttons -->
+    <Style x:Key="PrimaryActionButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="{StaticResource TelemetryAccentBrush}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="BorderBrush" Value="{StaticResource TelemetryAccentBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="14,7" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#005A9E" />
+                <Setter Property="BorderBrush" Value="#005A9E" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="#E2E8F0" />
+                <Setter Property="BorderBrush" Value="#CBD5E1" />
+                <Setter Property="Foreground" Value="#94A3B8" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="SubtleActionButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="CriticalBannerStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+
+    <Style x:Key="ConnectionChipBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="11,5" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                <Setter Property="Background" Value="{StaticResource StatusSuccessSoftBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource StatusSuccessBorderBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ConnectionChipIconStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Text" Value="&#xE7BA;" />
+        <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                <Setter Property="Text" Value="&#xE73E;" />
+                <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ConnectionChipLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Text" Value="PLC disconnected" />
+        <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                <Setter Property="Text" Value="PLC connected" />
+                <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="LoggingChipIconStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Text" Value="&#xE7BA;" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsLoggingActive}" Value="True">
+                <Setter Property="Text" Value="&#xE81C;" />
+                <Setter Property="Foreground" Value="{StaticResource TelemetryAccentBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="LoggingChipLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Text" Value="Logging paused" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsLoggingActive}" Value="True">
+                <Setter Property="Text" Value="Logging 10s" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>

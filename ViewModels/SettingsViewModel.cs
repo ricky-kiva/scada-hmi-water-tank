@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IO;
 using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,6 +11,7 @@ namespace ScadaHmiWaterTank.ViewModels
     public sealed partial class SettingsViewModel : ObservableObject
     {
         private readonly ISettingsService _settingsService;
+        private bool _isSyncingNumericText;
 
         public SettingsViewModel(ISettingsService settingsService)
         {
@@ -24,7 +27,13 @@ namespace ScadaHmiWaterTank.ViewModels
         private int _modbusPort = 502;
 
         [ObservableProperty]
+        private string _modbusPortText = "502";
+
+        [ObservableProperty]
         private int _pollingIntervalMs = 250;
+
+        [ObservableProperty]
+        private string _pollingIntervalText = "250";
 
         [ObservableProperty]
         private string _backupExportPath = string.Empty;
@@ -37,17 +46,39 @@ namespace ScadaHmiWaterTank.ViewModels
         public void Reload()
         {
             var settings = _settingsService.Load();
-            ModbusIpAddress = settings.ModbusIpAddress;
-            ModbusPort = settings.ModbusPort;
-            PollingIntervalMs = settings.PollingIntervalMs;
-            BackupExportPath = settings.BackupExportPath;
+            RunWithoutSyncRecursion(() =>
+            {
+                ModbusIpAddress = settings.ModbusIpAddress;
+                ModbusPort = settings.ModbusPort;
+                ModbusPortText = settings.ModbusPort.ToString(CultureInfo.InvariantCulture);
+                PollingIntervalMs = settings.PollingIntervalMs;
+                PollingIntervalText = settings.PollingIntervalMs.ToString(CultureInfo.InvariantCulture);
+                BackupExportPath = settings.BackupExportPath;
+            });
+
             ValidationMessage = string.Empty;
         }
+
+        partial void OnModbusIpAddressChanged(string value) => ClearValidation();
+
+        partial void OnModbusPortChanged(int value)
+            => SyncTextFromInt(value, text => ModbusPortText = text);
+
+        partial void OnModbusPortTextChanged(string value)
+            => SyncIntFromText(value, parsed => ModbusPort = parsed);
+
+        partial void OnPollingIntervalMsChanged(int value)
+            => SyncTextFromInt(value, text => PollingIntervalText = text);
+
+        partial void OnPollingIntervalTextChanged(string value)
+            => SyncIntFromText(value, parsed => PollingIntervalMs = parsed);
+
+        partial void OnBackupExportPathChanged(string value) => ClearValidation();
 
         [RelayCommand]
         private void Save()
         {
-            if (!Validate())
+            if (!Validate(out var port, out var pollingIntervalMs, out var normalizedBackupPath))
             {
                 return;
             }
@@ -56,37 +87,104 @@ namespace ScadaHmiWaterTank.ViewModels
             _settingsService.Save(current with
             {
                 ModbusIpAddress = ModbusIpAddress.Trim(),
-                ModbusPort = ModbusPort,
-                PollingIntervalMs = PollingIntervalMs,
-                BackupExportPath = BackupExportPath.Trim()
+                ModbusPort = port,
+                PollingIntervalMs = pollingIntervalMs,
+                BackupExportPath = normalizedBackupPath
             });
 
             Saved?.Invoke(this, EventArgs.Empty);
         }
 
-        private bool Validate()
+        private void RunWithoutSyncRecursion(Action action)
         {
+            if (_isSyncingNumericText)
+            {
+                return;
+            }
+
+            _isSyncingNumericText = true;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _isSyncingNumericText = false;
+            }
+        }
+
+        private void SyncTextFromInt(int value, Action<string> assignText)
+        {
+            RunWithoutSyncRecursion(() => assignText(value.ToString(CultureInfo.InvariantCulture)));
+            ClearValidation();
+        }
+
+        private void SyncIntFromText(string text, Action<int> assignInt)
+        {
+            RunWithoutSyncRecursion(() =>
+            {
+                if (int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                {
+                    assignInt(parsed);
+                }
+            });
+            ClearValidation();
+        }
+
+        private void ClearValidation()
+        {
+            if (!string.IsNullOrEmpty(ValidationMessage))
+            {
+                ValidationMessage = string.Empty;
+            }
+        }
+
+        private bool Validate(out int port, out int pollingIntervalMs, out string normalizedBackupPath)
+        {
+            port = 0;
+            pollingIntervalMs = 0;
+            normalizedBackupPath = string.Empty;
+
             if (!IPAddress.TryParse(ModbusIpAddress?.Trim(), out _))
             {
-                ValidationMessage = "Enter a valid IP address.";
+                ValidationMessage = "Enter a valid IPv4 or IPv6 address (e.g. 127.0.0.1).";
                 return false;
             }
 
-            if (ModbusPort is < 1 or > 65535)
+            if (!int.TryParse(ModbusPortText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port)
+                || port is < 1 or > 65535)
             {
-                ValidationMessage = "Port must be between 1 and 65535.";
+                ValidationMessage = "PLC port must be a whole number between 1 and 65535.";
                 return false;
             }
 
-            if (PollingIntervalMs is < 200 or > 500)
+            if (!int.TryParse(PollingIntervalText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out pollingIntervalMs)
+                || pollingIntervalMs is < 200 or > 500)
             {
-                ValidationMessage = "Polling interval must be between 200 and 500 ms.";
+                ValidationMessage = "Polling interval must be a whole number between 200 and 500 ms.";
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(BackupExportPath))
+            var candidatePath = BackupExportPath?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(candidatePath))
             {
                 ValidationMessage = "Choose a backup export folder.";
+                return false;
+            }
+
+            if (candidatePath.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(candidatePath))
+            {
+                ValidationMessage = "Enter a valid, fully qualified backup folder path.";
+                return false;
+            }
+
+            try
+            {
+                normalizedBackupPath = Path.GetFullPath(candidatePath);
+            }
+            catch (Exception)
+            {
+                ValidationMessage = "Enter a valid, fully qualified backup folder path.";
                 return false;
             }
 

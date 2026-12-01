@@ -22,6 +22,7 @@ namespace ScadaHmiWaterTank.Controls
             var bounds = new List<Rect>(spans.Count);
             var y = 0.0;
             var column = 0;
+            var maxBottom = 0.0;
 
             foreach (var rawSpan in spans)
             {
@@ -35,7 +36,12 @@ namespace ScadaHmiWaterTank.Controls
 
                 var x = column * (columnWidth + Gap);
                 var childWidth = span * columnWidth + (span - 1) * Gap;
-                bounds.Add(new Rect(x, y, childWidth, columnWidth));
+                var rect = new Rect(x, y, childWidth, columnWidth);
+                bounds.Add(rect);
+                if (rect.Bottom > maxBottom)
+                {
+                    maxBottom = rect.Bottom;
+                }
 
                 column += span;
                 if (column >= columns)
@@ -45,8 +51,7 @@ namespace ScadaHmiWaterTank.Controls
                 }
             }
 
-            var totalHeight = y + (column > 0 ? columnWidth + Gap : 0);
-            return (bounds, totalHeight);
+            return (bounds, maxBottom);
         }
     }
 }

@@ -6,83 +6,126 @@
         xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls"
         mc:Ignorable="d"
         Title="Simple Tank Level Monitoring &amp; Control System"
-        Height="800"
-        Width="1180"
-        MinHeight="560"
-        MinWidth="900"
-        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Height="780"
+        Width="1240"
+        MinHeight="580"
+        MinWidth="920"
+        Background="{StaticResource DashboardCanvasBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
-    <Grid Margin="24">
+    <Grid Margin="24,20,24,24">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,20">
+        <!-- Header Bar -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Title}"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="{Binding StatusText}"
-                           Margin="0,4,0,0"
-                           FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            </StackPanel>
+            <TextBlock Grid.Column="0"
+                       Text="{Binding Title}"
+                       FontSize="19"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
 
             <Border Grid.Column="1"
+                    Style="{StaticResource HeaderChipStyle}"
                     Margin="16,0,8,0"
-                    Padding="12,6"
-                    CornerRadius="12"
-                    Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
                     VerticalAlignment="Center"
-                    ToolTip="Connection status">
+                    ToolTip="Configured Modbus TCP endpoint and poll interval">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
-                    <TextBlock Text="PLC"
+                    <TextBlock Text="&#xE839;"
+                               FontFamily="Segoe Fluent Icons"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding EndpointSummary}"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Typography.NumeralAlignment="Tabular" />
                 </StackPanel>
             </Border>
 
-            <Button Grid.Column="2"
-                    Width="40"
-                    Height="40"
+            <Border Grid.Column="2"
+                    Style="{StaticResource HeaderChipStyle}"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    ToolTip="10-second SQLite historical logging status">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource LoggingChipIconStyle}" />
+                    <TextBlock Style="{StaticResource LoggingChipLabelStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="3"
+                    Style="{StaticResource ConnectionChipBorderStyle}"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    ToolTip="Live PLC Modbus TCP connection state">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource ConnectionChipIconStyle}" />
+                    <TextBlock Style="{StaticResource ConnectionChipLabelStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Button Grid.Column="4"
+                    Width="36"
+                    Height="36"
                     Command="{Binding OpenSettingsCommand}"
                     AutomationProperties.Name="Settings"
                     ToolTip="Settings">
                 <TextBlock Text="&#xE713;"
                            FontFamily="Segoe Fluent Icons"
-                           FontSize="16"
+                           FontSize="15"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
             </Button>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Tiles}"
+        <!-- Non-blocking Alert Banner -->
+        <Border Grid.Row="1" Margin="0,0,0,14">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource CriticalBannerStyle}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasStatusAlert}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE783;"
+                           FontFamily="Segoe Fluent Icons"
+                           FontSize="14"
+                           Foreground="{StaticResource StatusCriticalBrush}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+                <TextBlock Text="{Binding StatusText}"
+                           Style="{StaticResource ErrorTextStyle}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <!-- Reorderable Bento Grid -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="BentoItemsControl"
+                          ItemsSource="{Binding Tiles}"
                           AllowDrop="True"
                           PreviewMouseLeftButtonDown="Tiles_PreviewMouseLeftButtonDown"
                           PreviewMouseMove="Tiles_PreviewMouseMove"
+                          DragOver="Tiles_DragOver"
+                          DragLeave="Tiles_DragLeave"
                           Drop="Tiles_Drop">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -96,23 +139,45 @@
                 </ItemsControl.ItemContainerStyle>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource TileCardStyle}">
+                        <Border Style="{StaticResource TileCardStyle}"
+                                Focusable="True"
+                                PreviewKeyDown="TileCard_PreviewKeyDown"
+                                AutomationProperties.Name="{Binding Title}">
                             <Grid>
-                                <ContentPresenter Content="{Binding}" />
-                                <Border Tag="DragHandle"
-                                        Width="24"
-                                        Height="24"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Top"
-                                        Background="Transparent"
-                                        Cursor="SizeAll"
-                                        ToolTip="Drag to reorder">
-                                    <TextBlock Text="::"
-                                               FontSize="14"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                </Border>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding IconGlyph}"
+                                               Style="{StaticResource TileHeaderIconStyle}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Title}"
+                                               Style="{StaticResource TileTitleStyle}" />
+
+                                    <Border Grid.Column="2"
+                                            Tag="DragHandle"
+                                            Style="{StaticResource TileGripButtonStyle}"
+                                            ToolTip="Drag to reorder (or focus tile and press Alt+Left / Alt+Right)"
+                                            AutomationProperties.Name="Reorder tile">
+                                        <TextBlock Text="&#xE76F;"
+                                                   FontFamily="Segoe Fluent Icons"
+                                                   FontSize="12"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </Border>
+                                </Grid>
+
+                                <ContentPresenter Grid.Row="1" Content="{Binding}" />
                             </Grid>
                         </Border>
                     </DataTemplate>

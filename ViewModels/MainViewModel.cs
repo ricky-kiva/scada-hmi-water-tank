@@ -8,7 +8,7 @@ using ScadaHmiWaterTank.Services;
 
 namespace ScadaHmiWaterTank.ViewModels
 {
-    public sealed partial class MainViewModel : ObservableObject
+    public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         private readonly ISettingsService _settingsService;
         private readonly IUiDispatcher _dispatcher;
@@ -16,6 +16,8 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly ITankMonitoringService _monitoringService;
         private readonly IDataLoggingService _loggingService;
         private readonly IDatabaseInitializer _databaseInitializer;
+        private bool _databaseReady;
+        private bool _disposed;
 
         public MainViewModel(
             ISettingsService settingsService,
@@ -57,39 +59,50 @@ namespace ScadaHmiWaterTank.ViewModels
         [ObservableProperty]
         private bool _isConnected;
 
+        [ObservableProperty]
+        private bool _isLoggingActive;
+
+        [ObservableProperty]
+        private bool _hasStatusAlert;
+
+        [ObservableProperty]
+        private string _endpointSummary = "127.0.0.1:502 (250 ms)";
+
         public event EventHandler? SettingsRequested;
 
         public async Task InitializeAsync()
         {
-            var databaseReady = true;
-            string? databaseError = null;
-            try
-            {
-                await _databaseInitializer.InitializeAsync().ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
-                databaseReady = false;
-                databaseError = exception.Message;
-            }
-
             var settings = _settingsService.Load();
-            _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
-
-            foreach (var trend in Tiles.OfType<TrendViewModel>())
+            _dispatcher.Invoke(() =>
             {
-                await trend.InitializeAsync().ConfigureAwait(false);
+                ApplyLayout(settings.BentoLayout);
+                UpdateEndpointSummary(settings);
+            });
+
+            var databaseError = await EnsureDatabaseInitializedAsync().ConfigureAwait(false);
+
+            if (_databaseReady)
+            {
+                foreach (var trend in _allTiles.OfType<TrendViewModel>())
+                {
+                    await trend.InitializeAsync().ConfigureAwait(false);
+                }
             }
 
             await StartMonitoringAsync().ConfigureAwait(false);
 
-            if (databaseReady)
+            if (_databaseReady)
             {
                 await StartLoggingAsync().ConfigureAwait(false);
             }
             else
             {
-                _dispatcher.Invoke(() => StatusText = $"Database unavailable: {databaseError}. {StatusText}");
+                _dispatcher.Invoke(() =>
+                {
+                    IsLoggingActive = false;
+                    HasStatusAlert = true;
+                    StatusText = $"Database unavailable: {databaseError}. {StatusText}";
+                });
             }
         }
 
@@ -97,18 +110,38 @@ namespace ScadaHmiWaterTank.ViewModels
         {
             await _loggingService.StopAsync().ConfigureAwait(false);
             await _monitoringService.StopAsync().ConfigureAwait(false);
+            _dispatcher.Invoke(() => IsLoggingActive = false);
 
             var settings = _settingsService.Load();
-            _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
+            _dispatcher.Invoke(() =>
+            {
+                ApplyLayout(settings.BentoLayout);
+                UpdateEndpointSummary(settings);
+            });
+
+            var databaseError = await EnsureDatabaseInitializedAsync().ConfigureAwait(false);
 
             await StartMonitoringAsync().ConfigureAwait(false);
-            await StartLoggingAsync().ConfigureAwait(false);
+
+            if (_databaseReady)
+            {
+                await StartLoggingAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                _dispatcher.Invoke(() =>
+                {
+                    HasStatusAlert = true;
+                    StatusText = $"Database unavailable: {databaseError}. {StatusText}";
+                });
+            }
         }
 
         public async Task ShutdownAsync()
         {
             await _loggingService.StopAsync().ConfigureAwait(false);
             await _monitoringService.StopAsync().ConfigureAwait(false);
+            _dispatcher.Invoke(() => IsLoggingActive = false);
         }
 
         public void ApplyLayout(IReadOnlyList<string> savedOrder)
@@ -155,10 +188,71 @@ namespace ScadaHmiWaterTank.ViewModels
             SaveLayout();
         }
 
+        public void MoveTileByOffset(string tileId, int offset)
+        {
+            if (offset == 0)
+            {
+                return;
+            }
+
+            var sourceIndex = IndexOf(tileId);
+            if (sourceIndex < 0)
+            {
+                return;
+            }
+
+            var targetIndex = Math.Clamp(sourceIndex + offset, 0, Tiles.Count - 1);
+            if (targetIndex == sourceIndex)
+            {
+                return;
+            }
+
+            Tiles.Move(sourceIndex, targetIndex);
+            SaveLayout();
+        }
+
+        public void ClearDragTargets()
+        {
+            foreach (var tile in Tiles)
+            {
+                tile.IsDragTarget = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
+            _loggingService.LoggingFailed -= OnLoggingFailed;
+        }
+
         [RelayCommand]
         private void OpenSettings()
         {
             SettingsRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        [RelayCommand]
+        private void MoveTileLeft(BentoTileViewModel? tile)
+        {
+            if (tile is not null)
+            {
+                MoveTileByOffset(tile.Id, -1);
+            }
+        }
+
+        [RelayCommand]
+        private void MoveTileRight(BentoTileViewModel? tile)
+        {
+            if (tile is not null)
+            {
+                MoveTileByOffset(tile.Id, 1);
+            }
         }
 
         private int IndexOf(string id)
@@ -174,6 +268,11 @@ namespace ScadaHmiWaterTank.ViewModels
             return -1;
         }
 
+        private void UpdateEndpointSummary(Settings settings)
+        {
+            EndpointSummary = $"{settings.ModbusIpAddress}:{settings.ModbusPort} ({settings.PollingIntervalMs} ms)";
+        }
+
         private void SaveLayout()
         {
             var current = _settingsService.Current;
@@ -181,6 +280,26 @@ namespace ScadaHmiWaterTank.ViewModels
             {
                 BentoLayout = Tiles.Select(tile => tile.Id).ToArray()
             });
+        }
+
+        private async Task<string?> EnsureDatabaseInitializedAsync()
+        {
+            if (_databaseReady)
+            {
+                return null;
+            }
+
+            try
+            {
+                await _databaseInitializer.InitializeAsync().ConfigureAwait(false);
+                _databaseReady = true;
+                return null;
+            }
+            catch (Exception exception)
+            {
+                _databaseReady = false;
+                return exception.Message;
+            }
         }
 
         private async Task StartMonitoringAsync()
@@ -191,6 +310,7 @@ namespace ScadaHmiWaterTank.ViewModels
                 _dispatcher.Invoke(() =>
                 {
                     IsConnected = _monitoringService.IsConnected;
+                    HasStatusAlert = !IsConnected;
                     StatusText = IsConnected ? "PLC connected." : "PLC disconnected.";
                 });
             }
@@ -199,6 +319,7 @@ namespace ScadaHmiWaterTank.ViewModels
                 _dispatcher.Invoke(() =>
                 {
                     IsConnected = false;
+                    HasStatusAlert = true;
                     StatusText = $"PLC disconnected: {exception.Message}";
                 });
             }
@@ -209,10 +330,16 @@ namespace ScadaHmiWaterTank.ViewModels
             try
             {
                 await _loggingService.StartAsync().ConfigureAwait(false);
+                _dispatcher.Invoke(() => IsLoggingActive = _loggingService.IsRunning);
             }
             catch (Exception exception)
             {
-                _dispatcher.Invoke(() => StatusText = $"Logging unavailable: {exception.Message}");
+                _dispatcher.Invoke(() =>
+                {
+                    IsLoggingActive = false;
+                    HasStatusAlert = true;
+                    StatusText = $"Logging unavailable: {exception.Message}";
+                });
             }
         }
 
@@ -221,13 +348,18 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() =>
             {
                 IsConnected = connected;
+                HasStatusAlert = !connected;
                 StatusText = connected ? "PLC connected." : "PLC disconnected.";
             });
         }
 
         private void OnLoggingFailed(object? sender, DataLoggingException exception)
         {
-            _dispatcher.Invoke(() => StatusText = $"Logging failed: {exception.Message}");
+            _dispatcher.Invoke(() =>
+            {
+                HasStatusAlert = true;
+                StatusText = $"Logging failed: {exception.Message}";
+            });
         }
     }
 }
