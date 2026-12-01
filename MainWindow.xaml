@@ -3,14 +3,107 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:ScadaHmiWaterTank"
+        xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls"
         mc:Ignorable="d"
         Title="Simple Tank Level Monitoring &amp; Control System"
-        Height="450"
-        Width="800">
+        Height="800"
+        Width="1180"
+        MinHeight="560"
+        MinWidth="900"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid Margin="24">
-        <TextBlock Text="Simple Tank Level Monitoring &amp; Control System"
-                   FontSize="20"
-                   TextWrapping="Wrap" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding StatusText}"
+                           Margin="0,4,0,0"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <Border Grid.Column="1"
+                    Margin="16,0,8,0"
+                    Padding="12,6"
+                    CornerRadius="12"
+                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    VerticalAlignment="Center"
+                    ToolTip="Connection status">
+                <TextBlock Text="PLC"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Border>
+
+            <Button Grid.Column="2"
+                    Width="40"
+                    Height="40"
+                    Command="{Binding OpenSettingsCommand}"
+                    AutomationProperties.Name="Settings"
+                    ToolTip="Settings">
+                <TextBlock Text="&#xE713;"
+                           FontFamily="Segoe Fluent Icons"
+                           FontSize="16"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+            </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Tiles}"
+                          AllowDrop="True"
+                          PreviewMouseLeftButtonDown="Tiles_PreviewMouseLeftButtonDown"
+                          PreviewMouseMove="Tiles_PreviewMouseMove"
+                          Drop="Tiles_Drop">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <controls:BentoPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="controls:BentoPanel.Span" Value="{Binding Span}" />
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource TileCardStyle}">
+                            <Grid>
+                                <ContentPresenter Content="{Binding}" />
+                                <Border Tag="DragHandle"
+                                        Width="24"
+                                        Height="24"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Background="Transparent"
+                                        Cursor="SizeAll"
+                                        ToolTip="Drag to reorder">
+                                    <TextBlock Text="⋮⋮"
+                                               FontSize="14"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
     </Grid>
 </Window>
