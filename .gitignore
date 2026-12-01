@@ -7,6 +7,10 @@
 .agents
 skills-lock.json
 
+# Socket CLI generated evidence
+*.socket.facts.json
+.socket-*.json
+
 # User-specific files
 *.rsuser
 *.suo
