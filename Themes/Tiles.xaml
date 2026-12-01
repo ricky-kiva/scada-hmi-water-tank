@@ -17,4 +17,12 @@
     <DataTemplate DataType="{x:Type vm:AlarmThresholdViewModel}">
         <tiles:AlarmThresholdTile />
     </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:AlarmStatusViewModel}">
+        <tiles:AlarmStatusTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:TrendViewModel}">
+        <tiles:TrendTile />
+    </DataTemplate>
 </ResourceDictionary>

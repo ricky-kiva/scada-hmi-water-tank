@@ -1,3 +1,5 @@
+using ScadaHmiWaterTank.Common;
+
 namespace ScadaHmiWaterTank.Services
 {
     /// <summary>
@@ -5,6 +7,10 @@ namespace ScadaHmiWaterTank.Services
     /// </summary>
     public interface IDataLoggingService
     {
+        bool IsRunning { get; }
+
+        event EventHandler<DataLoggingException>? LoggingFailed;
+
         Task StartAsync(CancellationToken cancellationToken = default);
 
         Task StopAsync();

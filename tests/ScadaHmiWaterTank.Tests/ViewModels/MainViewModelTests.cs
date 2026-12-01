@@ -1,3 +1,4 @@
+using ScadaHmiWaterTank.Common;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
 using ScadaHmiWaterTank.Tests.Services;
@@ -151,7 +152,68 @@ public sealed class MainViewModelTests
         Assert.Contains("connected", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
     }
 
-    private MainViewModel CreateViewModel(FakeTankMonitoringService? monitoring = null)
+    [Fact]
+    public async Task InitializeAsync_InitializesDatabaseAndStartsLogging()
+    {
+        var logging = new FakeDataLoggingService();
+        var database = new FakeDatabaseInitializer();
+        var viewModel = CreateViewModel(logging: logging, database: database);
+
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(1, database.InitializeCount);
+        Assert.Equal(1, logging.StartCount);
+        Assert.True(logging.IsRunning);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenDatabaseFails_SkipsLoggingButStartsMonitoring()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var logging = new FakeDataLoggingService();
+        var database = new FakeDatabaseInitializer
+        {
+            Failure = new InvalidOperationException("database unavailable")
+        };
+        var viewModel = CreateViewModel(monitoring, logging, database);
+
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(1, monitoring.StartCount);
+        Assert.Equal(0, logging.StartCount);
+        Assert.Contains("database unavailable", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task ShutdownAsync_StopsLoggingAndMonitoring()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var logging = new FakeDataLoggingService();
+        var viewModel = CreateViewModel(monitoring, logging);
+        await viewModel.InitializeAsync();
+
+        await viewModel.ShutdownAsync();
+
+        Assert.Equal(1, logging.StopCount);
+        Assert.Equal(1, monitoring.StopCount);
+    }
+
+    [Fact]
+    public async Task LoggingFailure_UpdatesStatus()
+    {
+        var logging = new FakeDataLoggingService();
+        var viewModel = CreateViewModel(logging: logging);
+        await viewModel.InitializeAsync();
+
+        logging.RaiseFailure(new DataLoggingException("disk full"));
+
+        Assert.Contains("disk full", viewModel.StatusText);
+    }
+
+    private MainViewModel CreateViewModel(
+        FakeTankMonitoringService? monitoring = null,
+        FakeDataLoggingService? logging = null,
+        FakeDatabaseInitializer? database = null)
     {
         var tiles = new BentoTileViewModel[]
         {
@@ -167,7 +229,9 @@ public sealed class MainViewModelTests
             _settings,
             _dispatcher,
             tiles,
-            monitoring ?? new FakeTankMonitoringService());
+            monitoring ?? new FakeTankMonitoringService(),
+            logging ?? new FakeDataLoggingService(),
+            database ?? new FakeDatabaseInitializer());
     }
 
     private sealed class FakeTile(string id, int span) : BentoTileViewModel(id, id, span);

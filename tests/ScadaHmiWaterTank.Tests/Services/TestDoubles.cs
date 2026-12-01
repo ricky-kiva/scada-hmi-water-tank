@@ -1,3 +1,5 @@
+using ScadaHmiWaterTank.Common;
+using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
 
@@ -161,6 +163,11 @@ internal sealed class FakeTankMonitoringService : ITankMonitoringService
         IsConnected = connected;
         ConnectionStateChanged?.Invoke(this, connected);
     }
+
+    public void SetConnected(bool connected)
+    {
+        IsConnected = connected;
+    }
 }
 
 internal sealed class FakeMachineControlService : IMachineControlService
@@ -209,5 +216,60 @@ internal sealed class FakeMachineControlService : IMachineControlService
         {
             throw Failure;
         }
+    }
+}
+
+internal sealed class FakeDataLoggingService : IDataLoggingService
+{
+    public bool IsRunning { get; private set; }
+
+    public int StartCount { get; private set; }
+
+    public int StopCount { get; private set; }
+
+    public Exception? StartException { get; set; }
+
+    public event EventHandler<DataLoggingException>? LoggingFailed;
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        StartCount++;
+        if (StartException is not null)
+        {
+            throw StartException;
+        }
+
+        IsRunning = true;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync()
+    {
+        StopCount++;
+        IsRunning = false;
+        return Task.CompletedTask;
+    }
+
+    public void RaiseFailure(DataLoggingException exception)
+    {
+        LoggingFailed?.Invoke(this, exception);
+    }
+}
+
+internal sealed class FakeDatabaseInitializer : IDatabaseInitializer
+{
+    public int InitializeCount { get; private set; }
+
+    public Exception? Failure { get; set; }
+
+    public Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        InitializeCount++;
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        return Task.CompletedTask;
     }
 }

@@ -1,0 +1,27 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.TrendTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
+
+        <controls:TrendChart Grid.Row="1"
+                             Points="{Binding Points}"
+                             Margin="0,8,0,0"
+                             MinHeight="180"
+                             AutomationProperties.Name="Tank level history" />
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="#C42B1C"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,4,0,0" />
+    </Grid>
+</UserControl>

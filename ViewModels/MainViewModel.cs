@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ScadaHmiWaterTank.Common;
+using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
 
@@ -12,23 +14,32 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly IUiDispatcher _dispatcher;
         private readonly IReadOnlyList<BentoTileViewModel> _allTiles;
         private readonly ITankMonitoringService _monitoringService;
+        private readonly IDataLoggingService _loggingService;
+        private readonly IDatabaseInitializer _databaseInitializer;
 
         public MainViewModel(
             ISettingsService settingsService,
             IUiDispatcher dispatcher,
             IEnumerable<BentoTileViewModel> tiles,
-            ITankMonitoringService monitoringService)
+            ITankMonitoringService monitoringService,
+            IDataLoggingService loggingService,
+            IDatabaseInitializer databaseInitializer)
         {
             ArgumentNullException.ThrowIfNull(settingsService);
             ArgumentNullException.ThrowIfNull(dispatcher);
             ArgumentNullException.ThrowIfNull(tiles);
             ArgumentNullException.ThrowIfNull(monitoringService);
+            ArgumentNullException.ThrowIfNull(loggingService);
+            ArgumentNullException.ThrowIfNull(databaseInitializer);
 
             _settingsService = settingsService;
             _dispatcher = dispatcher;
             _allTiles = tiles.ToList();
             _monitoringService = monitoringService;
+            _loggingService = loggingService;
+            _databaseInitializer = databaseInitializer;
             _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
+            _loggingService.LoggingFailed += OnLoggingFailed;
 
             foreach (var tile in _allTiles)
             {
@@ -50,25 +61,54 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public async Task InitializeAsync()
         {
+            var databaseReady = true;
+            string? databaseError = null;
+            try
+            {
+                await _databaseInitializer.InitializeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                databaseReady = false;
+                databaseError = exception.Message;
+            }
+
             var settings = _settingsService.Load();
             _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
 
+            foreach (var trend in Tiles.OfType<TrendViewModel>())
+            {
+                await trend.InitializeAsync().ConfigureAwait(false);
+            }
+
             await StartMonitoringAsync().ConfigureAwait(false);
+
+            if (databaseReady)
+            {
+                await StartLoggingAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                _dispatcher.Invoke(() => StatusText = $"Database unavailable: {databaseError}. {StatusText}");
+            }
         }
 
         public async Task ApplySettingsAsync()
         {
+            await _loggingService.StopAsync().ConfigureAwait(false);
             await _monitoringService.StopAsync().ConfigureAwait(false);
 
             var settings = _settingsService.Load();
             _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
 
             await StartMonitoringAsync().ConfigureAwait(false);
+            await StartLoggingAsync().ConfigureAwait(false);
         }
 
-        public Task ShutdownAsync()
+        public async Task ShutdownAsync()
         {
-            return _monitoringService.StopAsync();
+            await _loggingService.StopAsync().ConfigureAwait(false);
+            await _monitoringService.StopAsync().ConfigureAwait(false);
         }
 
         public void ApplyLayout(IReadOnlyList<string> savedOrder)
@@ -164,6 +204,18 @@ namespace ScadaHmiWaterTank.ViewModels
             }
         }
 
+        private async Task StartLoggingAsync()
+        {
+            try
+            {
+                await _loggingService.StartAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                _dispatcher.Invoke(() => StatusText = $"Logging unavailable: {exception.Message}");
+            }
+        }
+
         private void OnConnectionStateChanged(object? sender, bool connected)
         {
             _dispatcher.Invoke(() =>
@@ -171,6 +223,11 @@ namespace ScadaHmiWaterTank.ViewModels
                 IsConnected = connected;
                 StatusText = connected ? "PLC connected." : "PLC disconnected.";
             });
+        }
+
+        private void OnLoggingFailed(object? sender, DataLoggingException exception)
+        {
+            _dispatcher.Invoke(() => StatusText = $"Logging failed: {exception.Message}");
         }
     }
 }

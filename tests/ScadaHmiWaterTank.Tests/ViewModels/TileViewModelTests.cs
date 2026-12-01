@@ -166,6 +166,53 @@ public sealed class FillDrainViewModelTests
     }
 }
 
+public sealed class AlarmStatusViewModelTests
+{
+    [Fact]
+    public void Snapshot_MirrorsPlcFlags()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new AlarmStatusViewModel(monitoring, new ImmediateUiDispatcher());
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            TankLevel = 100,
+            AlarmThreshold = 10,
+            Alarm = new AlarmState
+            {
+                TankFault = true,
+                HighLevelAlarm = true,
+                AlarmActive = true,
+                Code = AlarmCode.HighLevelAlarm | AlarmCode.TankFault
+            }
+        });
+
+        Assert.True(viewModel.AlarmActive);
+        Assert.True(viewModel.TankFault);
+        Assert.True(viewModel.HighLevelAlarm);
+        Assert.Equal("Alarm active", viewModel.StatusText);
+        Assert.Equal("Active", viewModel.FaultText);
+        Assert.Equal("Active", viewModel.HighLevelText);
+    }
+
+    [Fact]
+    public void Snapshot_DoesNotEvaluateThresholdLocally()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new AlarmStatusViewModel(monitoring, new ImmediateUiDispatcher());
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            TankLevel = 99,
+            AlarmThreshold = 10,
+            Alarm = AlarmState.Normal
+        });
+
+        Assert.False(viewModel.AlarmActive);
+        Assert.Equal("Normal", viewModel.StatusText);
+    }
+}
+
 public sealed class AlarmThresholdViewModelTests
 {
     [Fact]

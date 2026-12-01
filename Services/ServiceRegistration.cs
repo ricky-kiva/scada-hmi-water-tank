@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Modbus;
 using ScadaHmiWaterTank.ViewModels;
 
@@ -29,6 +30,15 @@ namespace ScadaHmiWaterTank.Services
                 provider => new AlarmManagementService(
                     provider.GetRequiredService<ITankMonitoringService>()));
 
+            services.AddSingleton<IDatabaseInitializer>(
+                _ => new DatabaseInitializer(DatabasePaths.Default));
+            services.AddSingleton<ITankLogRepository>(
+                _ => new TankLogRepository(DatabasePaths.Default));
+            services.AddSingleton<IDataLoggingService>(
+                provider => new DataLoggingService(
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<ITankLogRepository>()));
+
             services.AddSingleton<BentoTileViewModel>(
                 provider => new TankLevelViewModel(
                     provider.GetRequiredService<ITankMonitoringService>(),
@@ -46,6 +56,15 @@ namespace ScadaHmiWaterTank.Services
             services.AddSingleton<BentoTileViewModel>(
                 provider => new AlarmThresholdViewModel(
                     provider.GetRequiredService<IMachineControlService>(),
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new AlarmStatusViewModel(
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new TrendViewModel(
+                    provider.GetRequiredService<ITankLogRepository>(),
                     provider.GetRequiredService<ITankMonitoringService>(),
                     provider.GetRequiredService<IUiDispatcher>()));
 

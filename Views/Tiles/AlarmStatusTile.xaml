@@ -1,0 +1,62 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.AlarmStatusTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
+
+        <Grid Grid.Row="1" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Ellipse Width="58" Height="58" VerticalAlignment="Center">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusText}" FontSize="24" FontWeight="SemiBold" />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Tank fault"
+                               Style="{StaticResource FieldLabelStyle}"
+                               Margin="0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding FaultText}"
+                               HorizontalAlignment="Right"
+                               FontWeight="SemiBold" />
+                </Grid>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="High level"
+                               Style="{StaticResource FieldLabelStyle}"
+                               Margin="0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding HighLevelText}"
+                               HorizontalAlignment="Right"
+                               FontWeight="SemiBold" />
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
