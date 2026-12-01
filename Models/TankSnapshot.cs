@@ -15,6 +15,8 @@ namespace ScadaHmiWaterTank.Models
 
         public double ActualDrainOutput { get; init; }
 
+        public double AlarmThreshold { get; init; } = 80.0;
+
         public MachineState MachineState { get; init; } = MachineState.Stopped;
 
         public AlarmState Alarm { get; init; } = AlarmState.Normal;
