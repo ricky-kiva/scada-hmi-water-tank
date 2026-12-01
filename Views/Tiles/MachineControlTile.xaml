@@ -3,56 +3,93 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
-
-        <Grid Grid.Row="1" Margin="0,12,0,12" VerticalAlignment="Center">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Ellipse Width="20" Height="20" VerticalAlignment="Center">
-                <Ellipse.Style>
-                    <Style TargetType="Ellipse">
-                        <Setter Property="Fill" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+        <StackPanel Grid.Row="0" VerticalAlignment="Center">
+            <Border CornerRadius="8" Padding="12,10" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                <Setter Property="Background" Value="{StaticResource StatusSuccessSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource StatusSuccessBorderBrush}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsFault}" Value="True">
-                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Ellipse.Style>
-            </Ellipse>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding StateText}" FontSize="24" FontWeight="SemiBold" />
-                <TextBlock Text="PLC machine state" Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
-            </StackPanel>
-        </Grid>
+                    <TextBlock Grid.Column="0"
+                               FontFamily="Segoe Fluent Icons"
+                               FontSize="22"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="&#xE71A;" />
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter Property="Text" Value="&#xE768;" />
+                                        <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsFault}" Value="True">
+                                        <Setter Property="Text" Value="&#xE7BA;" />
+                                        <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
-        <StackPanel Grid.Row="2">
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Start"
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StateText}" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding StateSubtitle}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   TextTrimming="None"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0"
+                        Content="Start"
                         Command="{Binding StartCommand}"
                         IsEnabled="{Binding CanStart}"
-                        MinWidth="88"
-                        Margin="0,0,8,0" />
-                <Button Content="Stop"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        AutomationProperties.Name="Start machine" />
+                <Button Grid.Column="2"
+                        Content="Stop"
                         Command="{Binding StopCommand}"
-                        MinWidth="88" />
-            </StackPanel>
+                        Style="{StaticResource SubtleActionButtonStyle}"
+                        AutomationProperties.Name="Stop machine" />
+            </Grid>
+
             <TextBlock Text="{Binding ErrorMessage}"
-                       Foreground="#C42B1C"
-                       FontSize="12"
-                       TextWrapping="Wrap"
+                       Style="{StaticResource CollapsibleErrorTextStyle}"
                        Margin="0,8,0,0" />
         </StackPanel>
     </Grid>

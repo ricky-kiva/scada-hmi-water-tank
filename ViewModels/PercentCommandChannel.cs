@@ -1,17 +1,19 @@
 namespace ScadaHmiWaterTank.ViewModels
 {
     /// <summary>
-    /// Coalesces rapid percent changes into one write after a short debounce, with an
-    /// immediate path for release/OFF actions.
+    /// Coalesces rapid percent changes into one write after a short debounce, serializes
+    /// outbound writes, and provides an immediate path for release/OFF actions.
     /// </summary>
     internal sealed class PercentCommandChannel : IDisposable
     {
         private readonly Func<double, Task> _write;
         private readonly TimeSpan _debounce;
         private readonly object _gate = new();
+        private readonly SemaphoreSlim _writeGate = new(1, 1);
 
         private CancellationTokenSource? _pending;
         private double _latest;
+        private long _generation;
         private bool _hasPending;
         private bool _disposed;
 
@@ -23,6 +25,8 @@ namespace ScadaHmiWaterTank.ViewModels
         }
 
         public event EventHandler<string>? WriteFailed;
+
+        public event EventHandler? WriteSucceeded;
 
         public bool HasPending
         {
@@ -37,7 +41,13 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public void Schedule(double value)
         {
+            if (!double.IsFinite(value))
+            {
+                return;
+            }
+
             CancellationTokenSource pending;
+            long generation;
 
             lock (_gate)
             {
@@ -48,50 +58,48 @@ namespace ScadaHmiWaterTank.ViewModels
 
                 _latest = value;
                 _hasPending = true;
+                generation = ++_generation;
                 _pending?.Cancel();
-                _pending?.Dispose();
                 _pending = new CancellationTokenSource();
                 pending = _pending;
             }
 
-            _ = WriteAfterDelayAsync(value, pending);
+            _ = WriteAfterDelayAsync(value, generation, pending);
         }
 
         public async Task FlushAsync()
         {
-            double value;
-            CancellationTokenSource? pending;
-
-            lock (_gate)
-            {
-                value = _latest;
-                pending = _pending;
-                _pending = null;
-                _hasPending = false;
-            }
-
+            var (value, generation, pending) = CancelPendingAndCaptureLatest();
             pending?.Cancel();
-            pending?.Dispose();
-
-            await WriteCoreAsync(value).ConfigureAwait(false);
+            await WriteCoreAsync(value, generation).ConfigureAwait(false);
         }
 
         public async Task WriteImmediateAsync(double value)
         {
+            if (!double.IsFinite(value))
+            {
+                return;
+            }
+
             CancellationTokenSource? pending;
+            long generation;
 
             lock (_gate)
             {
+                if (_disposed)
+                {
+                    return;
+                }
+
                 _latest = value;
+                generation = ++_generation;
                 pending = _pending;
                 _pending = null;
                 _hasPending = false;
             }
 
             pending?.Cancel();
-            pending?.Dispose();
-
-            await WriteCoreAsync(value).ConfigureAwait(false);
+            await WriteCoreAsync(value, generation).ConfigureAwait(false);
         }
 
         public void Dispose()
@@ -106,22 +114,37 @@ namespace ScadaHmiWaterTank.ViewModels
                 }
 
                 _disposed = true;
+                ++_generation;
                 pending = _pending;
                 _pending = null;
                 _hasPending = false;
             }
 
             pending?.Cancel();
-            pending?.Dispose();
         }
 
-        private async Task WriteAfterDelayAsync(double value, CancellationTokenSource pending)
+        private (double Value, long Generation, CancellationTokenSource? Pending) CancelPendingAndCaptureLatest()
+        {
+            lock (_gate)
+            {
+                var pending = _pending;
+                _pending = null;
+                _hasPending = false;
+                var generation = ++_generation;
+                return (_latest, generation, pending);
+            }
+        }
+
+        private async Task WriteAfterDelayAsync(
+            double value,
+            long generation,
+            CancellationTokenSource pending)
         {
             try
             {
                 await Task.Delay(_debounce, pending.Token).ConfigureAwait(false);
                 pending.Token.ThrowIfCancellationRequested();
-                await WriteCoreAsync(value).ConfigureAwait(false);
+                await WriteCoreAsync(value, generation).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -136,18 +159,34 @@ namespace ScadaHmiWaterTank.ViewModels
                         _hasPending = false;
                     }
                 }
+
+                pending.Dispose();
             }
         }
 
-        private async Task WriteCoreAsync(double value)
+        private async Task WriteCoreAsync(double value, long generation)
         {
+            await _writeGate.WaitAsync().ConfigureAwait(false);
             try
             {
+                lock (_gate)
+                {
+                    if (_disposed || generation != _generation)
+                    {
+                        return;
+                    }
+                }
+
                 await _write(value).ConfigureAwait(false);
+                WriteSucceeded?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception exception)
             {
                 WriteFailed?.Invoke(this, exception.Message);
+            }
+            finally
+            {
+                _writeGate.Release();
             }
         }
     }

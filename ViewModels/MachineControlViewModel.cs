@@ -10,12 +10,13 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly IMachineControlService _controlService;
         private readonly ITankMonitoringService _monitoringService;
         private readonly IUiDispatcher _dispatcher;
+        private bool _disposed;
 
         public MachineControlViewModel(
             IMachineControlService controlService,
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher)
-            : base("machine", "Machine", 1)
+            : base("machine", "Machine control", 1, "\uE768")
         {
             ArgumentNullException.ThrowIfNull(controlService);
             ArgumentNullException.ThrowIfNull(monitoringService);
@@ -24,7 +25,9 @@ namespace ScadaHmiWaterTank.ViewModels
             _controlService = controlService;
             _monitoringService = monitoringService;
             _dispatcher = dispatcher;
+            _isConnected = _monitoringService.IsConnected;
             _monitoringService.SnapshotUpdated += OnSnapshotUpdated;
+            _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
 
             if (_monitoringService.CurrentSnapshot is { } snapshot)
             {
@@ -41,7 +44,13 @@ namespace ScadaHmiWaterTank.ViewModels
         private bool _isFault;
 
         [ObservableProperty]
+        private bool _isConnected;
+
+        [ObservableProperty]
         private string _stateText = "Stopped";
+
+        [ObservableProperty]
+        private string _stateSubtitle = "Ready for Start command";
 
         [ObservableProperty]
         private string _errorMessage = string.Empty;
@@ -50,7 +59,14 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
+            _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
         }
 
         [RelayCommand]
@@ -88,6 +104,18 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() => Apply(snapshot));
         }
 
+        private void OnConnectionStateChanged(object? sender, bool connected)
+        {
+            _dispatcher.Invoke(() =>
+            {
+                IsConnected = connected;
+                if (connected)
+                {
+                    ErrorMessage = string.Empty;
+                }
+            });
+        }
+
         private void Apply(TankSnapshot snapshot)
         {
             IsRunning = snapshot.MachineState == MachineState.Running;
@@ -97,6 +125,12 @@ namespace ScadaHmiWaterTank.ViewModels
                 MachineState.Running => "Running",
                 MachineState.Fault => "Fault",
                 _ => "Stopped"
+            };
+            StateSubtitle = snapshot.MachineState switch
+            {
+                MachineState.Running => "Valves follow Fill & Drain setpoints",
+                MachineState.Fault => "Outputs locked at 0 % until fault clears",
+                _ => "Outputs locked at 0 %"
             };
         }
     }

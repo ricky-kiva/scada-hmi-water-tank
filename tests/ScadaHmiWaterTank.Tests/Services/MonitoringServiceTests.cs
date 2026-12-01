@@ -210,4 +210,16 @@ public sealed class AlarmManagementServiceTests
         Assert.Same(active, Assert.Single(raised));
         Assert.Same(active, service.CurrentAlarm);
     }
+
+    [Fact]
+    public void Constructor_InitializesFromCurrentSnapshot()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var active = new AlarmState { HighLevelAlarm = true, AlarmActive = true, Code = AlarmCode.HighLevelAlarm };
+        monitoring.RaiseSnapshot(new TankSnapshot { Alarm = active });
+
+        using var service = new AlarmManagementService(monitoring);
+
+        Assert.Same(active, service.CurrentAlarm);
+    }
 }

@@ -13,8 +13,11 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly PercentCommandChannel _drainChannel;
 
         private bool _suppressSchedule;
+        private bool _disposed;
         private double _fillCommand;
         private double _drainCommand;
+        private double _actualFillOutput;
+        private double _actualDrainOutput;
 
         public FillDrainViewModel(
             IMachineControlService controlService,
@@ -29,7 +32,7 @@ namespace ScadaHmiWaterTank.ViewModels
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher,
             TimeSpan debounce)
-            : base("fill-drain", "Fill & drain", 1)
+            : base("fill-drain", "Fill & drain valves", 2, "\uE9E9")
         {
             ArgumentNullException.ThrowIfNull(controlService);
             ArgumentNullException.ThrowIfNull(monitoringService);
@@ -45,11 +48,13 @@ namespace ScadaHmiWaterTank.ViewModels
                 debounce);
             _fillChannel.WriteFailed += OnWriteFailed;
             _drainChannel.WriteFailed += OnWriteFailed;
+            _fillChannel.WriteSucceeded += OnWriteSucceeded;
+            _drainChannel.WriteSucceeded += OnWriteSucceeded;
             _monitoringService.SnapshotUpdated += OnSnapshotUpdated;
 
             if (_monitoringService.CurrentSnapshot is { } snapshot)
             {
-                ApplySetpoints(snapshot);
+                ApplySnapshot(snapshot);
             }
         }
 
@@ -58,6 +63,11 @@ namespace ScadaHmiWaterTank.ViewModels
             get => _fillCommand;
             set
             {
+                if (!double.IsFinite(value))
+                {
+                    return;
+                }
+
                 var clamped = Math.Clamp(value, 0.0, 100.0);
                 if (!SetProperty(ref _fillCommand, clamped))
                 {
@@ -65,6 +75,7 @@ namespace ScadaHmiWaterTank.ViewModels
                 }
 
                 OnPropertyChanged(nameof(FillText));
+                OnPropertyChanged(nameof(IsFillCommandActive));
                 if (!_suppressSchedule)
                 {
                     _fillChannel.Schedule(clamped);
@@ -77,6 +88,11 @@ namespace ScadaHmiWaterTank.ViewModels
             get => _drainCommand;
             set
             {
+                if (!double.IsFinite(value))
+                {
+                    return;
+                }
+
                 var clamped = Math.Clamp(value, 0.0, 100.0);
                 if (!SetProperty(ref _drainCommand, clamped))
                 {
@@ -84,6 +100,7 @@ namespace ScadaHmiWaterTank.ViewModels
                 }
 
                 OnPropertyChanged(nameof(DrainText));
+                OnPropertyChanged(nameof(IsDrainCommandActive));
                 if (!_suppressSchedule)
                 {
                     _drainChannel.Schedule(clamped);
@@ -94,6 +111,14 @@ namespace ScadaHmiWaterTank.ViewModels
         public string FillText => $"{FillCommand:0.0} %";
 
         public string DrainText => $"{DrainCommand:0.0} %";
+
+        public string ActualFillText => $"Actual {_actualFillOutput:0.0} %";
+
+        public string ActualDrainText => $"Actual {_actualDrainOutput:0.0} %";
+
+        public bool IsFillCommandActive => FillCommand > 0.0;
+
+        public bool IsDrainCommandActive => DrainCommand > 0.0;
 
         [ObservableProperty]
         private string _errorMessage = string.Empty;
@@ -115,9 +140,17 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
             _fillChannel.WriteFailed -= OnWriteFailed;
             _drainChannel.WriteFailed -= OnWriteFailed;
+            _fillChannel.WriteSucceeded -= OnWriteSucceeded;
+            _drainChannel.WriteSucceeded -= OnWriteSucceeded;
             _fillChannel.Dispose();
             _drainChannel.Dispose();
         }
@@ -139,23 +172,35 @@ namespace ScadaHmiWaterTank.ViewModels
         private void SetFillWithoutScheduling(double value)
         {
             _suppressSchedule = true;
-            FillCommand = value;
-            _suppressSchedule = false;
+            try
+            {
+                FillCommand = value;
+            }
+            finally
+            {
+                _suppressSchedule = false;
+            }
         }
 
         private void SetDrainWithoutScheduling(double value)
         {
             _suppressSchedule = true;
-            DrainCommand = value;
-            _suppressSchedule = false;
+            try
+            {
+                DrainCommand = value;
+            }
+            finally
+            {
+                _suppressSchedule = false;
+            }
         }
 
         private void OnSnapshotUpdated(object? sender, TankSnapshot snapshot)
         {
-            _dispatcher.Invoke(() => ApplySetpoints(snapshot));
+            _dispatcher.Invoke(() => ApplySnapshot(snapshot));
         }
 
-        private void ApplySetpoints(TankSnapshot snapshot)
+        private void ApplySnapshot(TankSnapshot snapshot)
         {
             if (!_fillChannel.HasPending)
             {
@@ -166,11 +211,31 @@ namespace ScadaHmiWaterTank.ViewModels
             {
                 SetDrainWithoutScheduling(snapshot.DrainCommand);
             }
+
+            _actualFillOutput = double.IsFinite(snapshot.ActualFillOutput)
+                ? Math.Clamp(snapshot.ActualFillOutput, 0.0, 100.0)
+                : 0.0;
+            _actualDrainOutput = double.IsFinite(snapshot.ActualDrainOutput)
+                ? Math.Clamp(snapshot.ActualDrainOutput, 0.0, 100.0)
+                : 0.0;
+            OnPropertyChanged(nameof(ActualFillText));
+            OnPropertyChanged(nameof(ActualDrainText));
         }
 
         private void OnWriteFailed(object? sender, string message)
         {
             _dispatcher.Invoke(() => ErrorMessage = message);
+        }
+
+        private void OnWriteSucceeded(object? sender, EventArgs e)
+        {
+            _dispatcher.Invoke(() =>
+            {
+                if (!string.IsNullOrEmpty(ErrorMessage))
+                {
+                    ErrorMessage = string.Empty;
+                }
+            });
         }
     }
 }

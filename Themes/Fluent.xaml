@@ -107,6 +107,15 @@
         <Setter Property="TextTrimming" Value="None" />
     </Style>
 
+    <Style x:Key="CollapsibleErrorTextStyle" TargetType="TextBlock" BasedOn="{StaticResource ErrorTextStyle}">
+        <Setter Property="Visibility" Value="Visible" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding ErrorMessage}" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Status Pills & Badges -->
     <Style x:Key="HeaderChipStyle" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource TileSurfaceBrush}" />

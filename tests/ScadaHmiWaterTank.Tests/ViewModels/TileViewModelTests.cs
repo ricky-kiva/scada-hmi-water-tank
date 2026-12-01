@@ -17,6 +17,27 @@ public sealed class TankLevelViewModelTests
         Assert.Equal(42.5, viewModel.TankLevel);
         Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.0} %", 42.5), viewModel.LevelText);
     }
+
+    [Fact]
+    public void Snapshot_UpdatesRateThresholdAndAlarmFlag()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new TankLevelViewModel(monitoring, new ImmediateUiDispatcher());
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            TankLevel = 82.0,
+            TankLevelRateOfChange = 1.4,
+            AlarmThreshold = 80.0,
+            Alarm = new AlarmState { HighLevelAlarm = true, AlarmActive = true }
+        });
+
+        Assert.Equal(80.0, viewModel.AlarmThreshold);
+        Assert.True(viewModel.IsAlarmActive);
+        Assert.Contains(
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, "+{0:0.0} %/s", 1.4),
+            viewModel.RateOfChangeText);
+    }
 }
 
 public sealed class MachineControlViewModelTests
@@ -164,6 +185,66 @@ public sealed class FillDrainViewModelTests
 
         Assert.Equal("write failed", viewModel.ErrorMessage);
     }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public async Task FillCommand_NonFiniteInput_IsIgnoredWithoutTransmitting(double invalidValue)
+    {
+        var control = new FakeMachineControlService();
+        var viewModel = new FillDrainViewModel(
+            control,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            TimeSpan.FromMilliseconds(20));
+
+        viewModel.FillCommand = invalidValue;
+        await Task.Delay(60);
+
+        Assert.Equal(0.0, viewModel.FillCommand);
+        Assert.Empty(control.FillCommands);
+    }
+
+    [Fact]
+    public async Task SubsequentWriteSuccess_ClearsErrorMessage()
+    {
+        var control = new FakeMachineControlService { Failure = new InvalidOperationException("offline") };
+        var viewModel = new FillDrainViewModel(
+            control,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            TimeSpan.FromMilliseconds(20));
+
+        await viewModel.FillOffCommand.ExecuteAsync(null);
+        Assert.Equal("offline", viewModel.ErrorMessage);
+
+        control.Failure = null;
+        await viewModel.FillOffCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, viewModel.ErrorMessage);
+    }
+
+    [Fact]
+    public void Snapshot_UpdatesActualValveOutputs()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new FillDrainViewModel(
+            new FakeMachineControlService(),
+            monitoring,
+            new ImmediateUiDispatcher());
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            FillCommand = 60,
+            DrainCommand = 20,
+            ActualFillOutput = 0,
+            ActualDrainOutput = 0
+        });
+
+        var expectedActual = string.Format(System.Globalization.CultureInfo.CurrentCulture, "Actual {0:0.0} %", 0.0);
+        Assert.Equal(expectedActual, viewModel.ActualFillText);
+        Assert.Equal(expectedActual, viewModel.ActualDrainText);
+    }
 }
 
 public sealed class AlarmStatusViewModelTests
@@ -243,5 +324,44 @@ public sealed class AlarmThresholdViewModelTests
         await viewModel.FlushAsync();
 
         Assert.Equal([90.0], control.ThresholdCommands);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task AlarmThreshold_NonFiniteInput_IsIgnoredWithoutTransmitting(double invalidValue)
+    {
+        var control = new FakeMachineControlService();
+        var viewModel = new AlarmThresholdViewModel(
+            control,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            TimeSpan.FromMilliseconds(20));
+
+        viewModel.AlarmThreshold = invalidValue;
+        await Task.Delay(60);
+
+        Assert.Equal(80.0, viewModel.AlarmThreshold);
+        Assert.Empty(control.ThresholdCommands);
+    }
+
+    [Fact]
+    public async Task WriteSuccess_AfterFailure_ClearsErrorMessage()
+    {
+        var control = new FakeMachineControlService { Failure = new InvalidOperationException("timeout") };
+        var viewModel = new AlarmThresholdViewModel(
+            control,
+            new FakeTankMonitoringService(),
+            new ImmediateUiDispatcher(),
+            TimeSpan.FromMilliseconds(20));
+
+        viewModel.AlarmThreshold = 75;
+        await viewModel.FlushAsync();
+        Assert.Equal("timeout", viewModel.ErrorMessage);
+
+        control.Failure = null;
+        viewModel.AlarmThreshold = 70;
+        await viewModel.FlushAsync();
+        Assert.Equal(string.Empty, viewModel.ErrorMessage);
     }
 }

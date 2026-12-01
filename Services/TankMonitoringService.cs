@@ -15,6 +15,8 @@ namespace ScadaHmiWaterTank.Services
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         private IModbusCommunicationService? _modbus;
+        private TankSnapshot? _currentSnapshot;
+        private bool _isConnected;
 
         public TankMonitoringService(
             ISettingsService settingsService,
@@ -30,9 +32,9 @@ namespace ScadaHmiWaterTank.Services
             _connectionProvider = connectionProvider;
         }
 
-        public TankSnapshot? CurrentSnapshot { get; private set; }
+        public TankSnapshot? CurrentSnapshot => Volatile.Read(ref _currentSnapshot);
 
-        public bool IsConnected { get; private set; }
+        public bool IsConnected => Volatile.Read(ref _isConnected);
 
         public event EventHandler<TankSnapshot>? SnapshotUpdated;
 
@@ -68,9 +70,10 @@ namespace ScadaHmiWaterTank.Services
 
                 _modbus = modbus;
                 _connectionProvider.Current = modbus;
-                CurrentSnapshot = modbus.LatestSnapshot;
-                IsConnected = modbus.IsConnected;
-                ConnectionStateChanged?.Invoke(this, IsConnected);
+                Volatile.Write(ref _currentSnapshot, modbus.LatestSnapshot);
+                var connected = modbus.IsConnected;
+                Volatile.Write(ref _isConnected, connected);
+                ConnectionStateChanged?.Invoke(this, connected);
             }
             finally
             {
@@ -102,7 +105,7 @@ namespace ScadaHmiWaterTank.Services
                 {
                     await modbus.DisposeAsync().ConfigureAwait(false);
                     _connectionProvider.Current = null;
-                    IsConnected = false;
+                    Volatile.Write(ref _isConnected, false);
                     ConnectionStateChanged?.Invoke(this, false);
                 }
             }
@@ -120,13 +123,13 @@ namespace ScadaHmiWaterTank.Services
 
         private void OnSnapshotReceived(object? sender, TankSnapshot snapshot)
         {
-            CurrentSnapshot = snapshot;
+            Volatile.Write(ref _currentSnapshot, snapshot);
             SnapshotUpdated?.Invoke(this, snapshot);
         }
 
         private void OnConnectionStateChanged(object? sender, bool connected)
         {
-            IsConnected = connected;
+            Volatile.Write(ref _isConnected, connected);
             ConnectionStateChanged?.Invoke(this, connected);
         }
     }

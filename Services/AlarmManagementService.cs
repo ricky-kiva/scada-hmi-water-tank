@@ -14,10 +14,11 @@ namespace ScadaHmiWaterTank.Services
         {
             ArgumentNullException.ThrowIfNull(monitoringService);
             _monitoringService = monitoringService;
+            CurrentAlarm = _monitoringService.CurrentSnapshot?.Alarm ?? AlarmState.Normal;
             _monitoringService.SnapshotUpdated += OnSnapshotUpdated;
         }
 
-        public AlarmState CurrentAlarm { get; private set; } = AlarmState.Normal;
+        public AlarmState CurrentAlarm { get; private set; }
 
         public event EventHandler<AlarmState>? AlarmChanged;
 
