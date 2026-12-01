@@ -1,0 +1,75 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.FillDrainTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
+
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <Grid>
+                <TextBlock Text="Fill" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding FillText}"
+                           HorizontalAlignment="Right"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Grid>
+            <Grid Margin="0,2,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="FillSlider"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding FillCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        AutomationProperties.Name="Fill command"
+                        VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Content="OFF"
+                        Command="{Binding FillOffCommand}"
+                        MinWidth="56"
+                        Margin="12,0,0,0"
+                        AutomationProperties.Name="Fill off" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+            <Grid>
+                <TextBlock Text="Drain" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding DrainText}"
+                           HorizontalAlignment="Right"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Grid>
+            <Grid Margin="0,2,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="DrainSlider"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding DrainCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        AutomationProperties.Name="Drain command"
+                        VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Content="OFF"
+                        Command="{Binding DrainOffCommand}"
+                        MinWidth="56"
+                        Margin="12,0,0,0"
+                        AutomationProperties.Name="Drain off" />
+            </Grid>
+        </StackPanel>
+
+        <TextBlock Grid.Row="3"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="#C42B1C"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,0" />
+    </Grid>
+</UserControl>

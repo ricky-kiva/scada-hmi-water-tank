@@ -1,0 +1,33 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.AlarmThresholdTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TileTitleStyle}" />
+
+        <StackPanel Grid.Row="1" Margin="0,12,0,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ThresholdText}" FontSize="30" FontWeight="SemiBold" />
+            <Slider x:Name="ThresholdSlider"
+                    Minimum="0"
+                    Maximum="100"
+                    Value="{Binding AlarmThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    AutomationProperties.Name="Alarm threshold"
+                    Margin="0,8,0,0" />
+            <TextBlock Text="High-level alarm threshold"
+                       Style="{StaticResource FieldLabelStyle}"
+                       Margin="0,2,0,0" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="#C42B1C"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,0" />
+    </Grid>
+</UserControl>

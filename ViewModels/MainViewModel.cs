@@ -11,19 +11,24 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly ISettingsService _settingsService;
         private readonly IUiDispatcher _dispatcher;
         private readonly IReadOnlyList<BentoTileViewModel> _allTiles;
+        private readonly ITankMonitoringService _monitoringService;
 
         public MainViewModel(
             ISettingsService settingsService,
             IUiDispatcher dispatcher,
-            IEnumerable<BentoTileViewModel> tiles)
+            IEnumerable<BentoTileViewModel> tiles,
+            ITankMonitoringService monitoringService)
         {
             ArgumentNullException.ThrowIfNull(settingsService);
             ArgumentNullException.ThrowIfNull(dispatcher);
             ArgumentNullException.ThrowIfNull(tiles);
+            ArgumentNullException.ThrowIfNull(monitoringService);
 
             _settingsService = settingsService;
             _dispatcher = dispatcher;
             _allTiles = tiles.ToList();
+            _monitoringService = monitoringService;
+            _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
 
             foreach (var tile in _allTiles)
             {
@@ -38,25 +43,32 @@ namespace ScadaHmiWaterTank.ViewModels
         [ObservableProperty]
         private string _statusText = "Ready";
 
+        [ObservableProperty]
+        private bool _isConnected;
+
         public event EventHandler? SettingsRequested;
 
-        public Task InitializeAsync()
+        public async Task InitializeAsync()
         {
             var settings = _settingsService.Load();
-            _dispatcher.Invoke(() =>
-            {
-                ApplyLayout(settings.BentoLayout);
-                StatusText = "Ready";
-            });
+            _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
 
-            return Task.CompletedTask;
+            await StartMonitoringAsync().ConfigureAwait(false);
         }
 
-        public Task ApplySettingsAsync()
+        public async Task ApplySettingsAsync()
         {
-            _settingsService.Load();
-            _dispatcher.Invoke(() => StatusText = "Settings saved.");
-            return Task.CompletedTask;
+            await _monitoringService.StopAsync().ConfigureAwait(false);
+
+            var settings = _settingsService.Load();
+            _dispatcher.Invoke(() => ApplyLayout(settings.BentoLayout));
+
+            await StartMonitoringAsync().ConfigureAwait(false);
+        }
+
+        public Task ShutdownAsync()
+        {
+            return _monitoringService.StopAsync();
         }
 
         public void ApplyLayout(IReadOnlyList<string> savedOrder)
@@ -128,6 +140,36 @@ namespace ScadaHmiWaterTank.ViewModels
             _settingsService.Save(current with
             {
                 BentoLayout = Tiles.Select(tile => tile.Id).ToArray()
+            });
+        }
+
+        private async Task StartMonitoringAsync()
+        {
+            try
+            {
+                await _monitoringService.StartAsync().ConfigureAwait(false);
+                _dispatcher.Invoke(() =>
+                {
+                    IsConnected = _monitoringService.IsConnected;
+                    StatusText = IsConnected ? "PLC connected." : "PLC disconnected.";
+                });
+            }
+            catch (Exception exception)
+            {
+                _dispatcher.Invoke(() =>
+                {
+                    IsConnected = false;
+                    StatusText = $"PLC disconnected: {exception.Message}";
+                });
+            }
+        }
+
+        private void OnConnectionStateChanged(object? sender, bool connected)
+        {
+            _dispatcher.Invoke(() =>
+            {
+                IsConnected = connected;
+                StatusText = connected ? "PLC connected." : "PLC disconnected.";
             });
         }
     }

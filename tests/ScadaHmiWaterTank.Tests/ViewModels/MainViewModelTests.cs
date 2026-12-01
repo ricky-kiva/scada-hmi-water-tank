@@ -1,5 +1,6 @@
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
+using ScadaHmiWaterTank.Tests.Services;
 using ScadaHmiWaterTank.ViewModels;
 
 namespace ScadaHmiWaterTank.Tests.ViewModels;
@@ -92,7 +93,65 @@ public sealed class MainViewModelTests
         Assert.True(raised);
     }
 
-    private MainViewModel CreateViewModel()
+    [Fact]
+    public async Task InitializeAsync_StartsMonitoring()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = CreateViewModel(monitoring);
+
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(1, monitoring.StartCount);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenMonitoringFails_KeepsShellUsable()
+    {
+        var monitoring = new FakeTankMonitoringService
+        {
+            StartException = new InvalidOperationException("PLC offline")
+        };
+        var viewModel = CreateViewModel(monitoring);
+
+        await viewModel.InitializeAsync();
+
+        Assert.False(viewModel.IsConnected);
+        Assert.Contains("PLC offline", viewModel.StatusText);
+        Assert.Equal(6, viewModel.Tiles.Count);
+    }
+
+    [Fact]
+    public async Task ApplySettingsAsync_StopsAndRestartsMonitoring()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = CreateViewModel(monitoring);
+        await viewModel.InitializeAsync();
+
+        await viewModel.ApplySettingsAsync();
+
+        Assert.Equal(1, monitoring.StopCount);
+        Assert.Equal(2, monitoring.StartCount);
+    }
+
+    [Fact]
+    public async Task ConnectionEvent_UpdatesStatusAndState()
+    {
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = CreateViewModel(monitoring);
+        await viewModel.InitializeAsync();
+
+        monitoring.RaiseConnection(false);
+
+        Assert.False(viewModel.IsConnected);
+        Assert.Contains("disconnected", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
+
+        monitoring.RaiseConnection(true);
+
+        Assert.True(viewModel.IsConnected);
+        Assert.Contains("connected", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private MainViewModel CreateViewModel(FakeTankMonitoringService? monitoring = null)
     {
         var tiles = new BentoTileViewModel[]
         {
@@ -104,7 +163,11 @@ public sealed class MainViewModelTests
             new FakeTile("trend", 2)
         };
 
-        return new MainViewModel(_settings, _dispatcher, tiles);
+        return new MainViewModel(
+            _settings,
+            _dispatcher,
+            tiles,
+            monitoring ?? new FakeTankMonitoringService());
     }
 
     private sealed class FakeTile(string id, int span) : BentoTileViewModel(id, id, span);

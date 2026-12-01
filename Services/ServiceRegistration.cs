@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ScadaHmiWaterTank.Modbus;
 using ScadaHmiWaterTank.ViewModels;
 
 namespace ScadaHmiWaterTank.Services
@@ -12,6 +13,41 @@ namespace ScadaHmiWaterTank.Services
         {
             services.AddSingleton<ISettingsService>(_ => new SettingsService());
             services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+
+            services.AddSingleton<ModbusConnectionProvider>();
+            services.AddSingleton<IModbusConnectionProvider>(
+                provider => provider.GetRequiredService<ModbusConnectionProvider>());
+            services.AddSingleton<ITankMonitoringService>(
+                provider => new TankMonitoringService(
+                    provider.GetRequiredService<ISettingsService>(),
+                    options => new ModbusCommunicationService(options),
+                    provider.GetRequiredService<ModbusConnectionProvider>()));
+            services.AddSingleton<IMachineControlService>(
+                provider => new MachineControlService(
+                    provider.GetRequiredService<IModbusConnectionProvider>()));
+            services.AddSingleton<IAlarmManagementService>(
+                provider => new AlarmManagementService(
+                    provider.GetRequiredService<ITankMonitoringService>()));
+
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new TankLevelViewModel(
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new MachineControlViewModel(
+                    provider.GetRequiredService<IMachineControlService>(),
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new FillDrainViewModel(
+                    provider.GetRequiredService<IMachineControlService>(),
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new AlarmThresholdViewModel(
+                    provider.GetRequiredService<IMachineControlService>(),
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
 
             services.AddTransient<SettingsViewModel>();
             services.AddSingleton<Func<SettingsViewModel>>(

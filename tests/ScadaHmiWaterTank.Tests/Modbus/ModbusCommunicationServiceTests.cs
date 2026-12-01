@@ -396,6 +396,36 @@ public sealed class ModbusCommunicationServiceTests
         Assert.Equal(1, transport.MaxConcurrentOperations);
     }
 
+    [Fact]
+    public async Task ConnectAsync_AdoptsFillAndDrainSetpointsIntoSnapshot()
+    {
+        var transport = CreateTransport(threshold: 80.0);
+        SetFloat(transport.HoldingRegisters, 0, 25.0);
+        SetFloat(transport.HoldingRegisters, 2, 40.0);
+        var service = CreateService(transport);
+
+        await service.ConnectAsync();
+
+        var snapshot = Assert.IsType<TankSnapshot>(service.LatestSnapshot);
+        Assert.Equal(25.0, snapshot.FillCommand);
+        Assert.Equal(40.0, snapshot.DrainCommand);
+    }
+
+    [Fact]
+    public async Task WriteFillAndDrain_UpdatePublishedSnapshotSetpoints()
+    {
+        var transport = CreateTransport(threshold: 80.0);
+        var service = CreateService(transport);
+        await service.ConnectAsync();
+
+        await service.WriteFillCommandAsync(30.0);
+        await service.WriteDrainCommandAsync(45.0);
+        var snapshot = await service.ReadSnapshotAsync();
+
+        Assert.Equal(30.0, snapshot.FillCommand);
+        Assert.Equal(45.0, snapshot.DrainCommand);
+    }
+
     private static ModbusCommunicationService CreateService(
         FakeModbusTransport transport,
         ModbusConnectionOptions? options = null,

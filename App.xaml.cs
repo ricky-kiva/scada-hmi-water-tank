@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using ScadaHmiWaterTank.Services;
+using ScadaHmiWaterTank.ViewModels;
 
 namespace ScadaHmiWaterTank
 {
@@ -21,6 +22,21 @@ namespace ScadaHmiWaterTank
 
         protected override void OnExit(ExitEventArgs e)
         {
+            if (_serviceProvider is not null)
+            {
+                try
+                {
+                    _serviceProvider.GetService<MainViewModel>()?
+                        .ShutdownAsync()
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (Exception exception)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Shutdown failed: {exception}");
+                }
+            }
+
             _serviceProvider?.Dispose();
             base.OnExit(e);
         }
