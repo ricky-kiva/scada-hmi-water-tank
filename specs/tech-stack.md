@@ -11,7 +11,7 @@ Scope: **WPF SCADA/HMI Desktop Application only** (external CODESYS PLC & Factor
 | **Charting** | Custom WPF | Native WPF rendering (`Canvas`/`Path`/bindings) for Tank Level Trend; no third-party charting NuGet dependency |
 | **UI Architecture** | MVVM (`CommunityToolkit.Mvvm`) | `DataTemplate` ViewModel-to-View mapping; `ObservableObject` / `[ObservableProperty]` / `[RelayCommand]`; `IMessenger` only when decoupled cross-component events are needed; no business logic in code-behind |
 | **Dependency Injection** | `Microsoft.Extensions.DependencyInjection` | Dependency Inversion Principle; services and repositories depend on interfaces |
-| **Communication** | Modbus TCP (`NModbus`, latest) | Driven strictly by `PLC_SCADA_Integration_Contract.md`; IP, port, and polling interval configurable in Settings; verify via `socket` & `ctx7` before install/use |
+| **Communication** | Modbus TCP (`NModbus`, latest) | Driven strictly by `docs/contract/PLC_SCADA_Integration_Contract.md`; IP, port, and polling interval configurable in Settings; verify via `socket` & `ctx7` before install/use |
 | **Database** | SQLite (`Microsoft.Data.Sqlite`, latest) | Local historical persistence; parameterized SQL queries; schema versioning & migrations; consistent online backup to configurable folder (default: Windows Downloads); verify via `socket` & `ctx7` before install/use |
 | **Unit Testing** | `xUnit` | Services, business logic, repositories, validation, Modbus data conversion, error handling (with mocked external dependencies) |
 | **BDD Testing** | `Reqnroll` | Given–When–Then scenarios for all critical SCADA/HMI workflows |
@@ -45,7 +45,7 @@ Service Layer (Interfaces + Implementations)
    - Do not implement PLC logic, state machines, or FactoryForge simulation components in this repository.
    - Do not duplicate PLC calculations (rate of change, alarm evaluation, machine state transitions) in WPF; the PLC is the source of truth.
 2. **Contract-Driven Integration:**
-   - Base all Modbus register addresses, data types, scaling, byte/word order, startup defaults, and disconnect/recovery behavior on `PLC_SCADA_Integration_Contract.md`.
+   - Base all Modbus register addresses, data types, scaling, byte/word order, startup defaults, and disconnect/recovery behavior on `docs/contract/PLC_SCADA_Integration_Contract.md`.
    - Expose Modbus TCP connection target (IP/port) and polling interval as user-configurable settings in the Settings dialog (persisted across sessions).
    - Never assume undocumented PLC or FactoryForge behavior.
 3. **Dependency & Documentation Gate:**

@@ -6,7 +6,7 @@ Industrial automation systems rely on clear separation between field control (PL
 
 ## Vision
 
-Deliver a modern, Windows 11-inspired Fluent WPF dashboard built around a **Bento Box layout** where each monitoring, control, and alarming module is self-contained, drag-and-drop reorderable, and persisted across sessions. The HMI acts as a crisp, responsive presentation and logging layer that communicates cleanly with an external PLC over **Modbus TCP** via an explicit integration contract (`PLC_SCADA_Integration_Contract.md`).
+Deliver a modern, Windows 11-inspired Fluent WPF dashboard built around a **Bento Box layout** where each monitoring, control, and alarming module is self-contained, drag-and-drop reorderable, and persisted across sessions. The HMI acts as a crisp, responsive presentation and logging layer that communicates cleanly with an external PLC over **Modbus TCP** via an explicit integration contract (`docs/contract/PLC_SCADA_Integration_Contract.md`).
 
 ## Target Audience
 
@@ -30,7 +30,7 @@ Deliver a modern, Windows 11-inspired Fluent WPF dashboard built around a **Bent
    - **Alarm Threshold Configuration:** `0–100%` slider (default `80%`) communicated to the PLC over Modbus TCP.
    - **Machine Start/Stop (1:1 Square):** Start/Stop control with clear running (green) vs. stopped visual feedback reflecting PLC-owned machine state.
 4. **Modbus TCP Communication:**
-   - Contract-driven `NModbus` client communicating commands/thresholds (`SCADA → PLC`) and reading tank measurements, machine state, and alarm/fault statuses (`PLC → SCADA`) per `PLC_SCADA_Integration_Contract.md`.
+   - Contract-driven `NModbus` client communicating commands/thresholds (`SCADA → PLC`) and reading tank measurements, machine state, and alarm/fault statuses (`PLC → SCADA`) per `docs/contract/PLC_SCADA_Integration_Contract.md`.
    - User-configurable Modbus TCP target (IP address and TCP port) and polling interval in the Settings dialog, persisted across sessions.
    - Explicit handling of communication failures, timeouts, and recovery.
 5. **Local SQLite Logging & Backup:**
@@ -57,5 +57,5 @@ Deliver a modern, Windows 11-inspired Fluent WPF dashboard built around a **Bent
 
 ## Assumptions & Open Questions
 
-- **Assumption:** `PLC_SCADA_Integration_Contract.md` will be provided from the PLC repository before finalizing Modbus register mappings, data scaling, and default connection/polling presets.
-- **Open Question:** When will `PLC_SCADA_Integration_Contract.md` be added to the repository (or provided for Phase 1–2 register binding)?
+- **Assumption:** `docs/contract/PLC_SCADA_Integration_Contract.md` (V1.0) is the authoritative, version-controlled source for Modbus register mappings, data scaling, default connection/polling presets, and disconnect/recovery behavior. PLC-side implementation remains in the separate PLC repository.
+- **Open Questions:** None. The contract is present in this repository; future contract revisions must be synced to `docs/contract/PLC_SCADA_Integration_Contract.md` before SCADA implementation changes.

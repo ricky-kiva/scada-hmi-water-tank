@@ -9,7 +9,7 @@
 ## Dependency Graph
 
 ```text
-Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
+Dependencies & Contract (socket + ctx7 + docs/contract/PLC_SCADA_Integration_Contract.md)
    │
    ├──► Core DI, /Common Exceptions, Domain Models & Fluent Theme Shell
    │       │
@@ -33,7 +33,7 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
    - Configure DI container in `App.xaml.cs`, base Fluent `ResourceDictionary` files, `/Common` custom exceptions, domain models, persisted settings (`ISettingsService` for Modbus IP/port, polling interval, backup export path defaulting to Windows Downloads, and Bento layout), and service/repository interfaces (`IModbusCommunicationService`, `ITankMonitoringService`, `IMachineControlService`, `IAlarmManagementService`, `IDataLoggingService`, `IDatabaseBackupService`, `ITankLogRepository`).
 3. **SQLite & Modbus Core (TDD with `xUnit`):**
    - Implement `Microsoft.Data.Sqlite` initialization, schema versioning/migrations, and parameterized `TankLogRepository` (6 required fields).
-   - Implement `NModbus` TCP client service + register conversion/validation aligned with `PLC_SCADA_Integration_Contract.md` and configurable IP/port/polling settings (with graceful communication failure handling).
+   - Implement `NModbus` TCP client service + register conversion/validation aligned with `docs/contract/PLC_SCADA_Integration_Contract.md` and configurable IP/port/polling settings (with graceful communication failure handling).
 
 ### Checkpoint 1: Foundation Ready
 - [ ] `dotnet build` succeeds with zero warnings/errors on new code
@@ -90,7 +90,7 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `PLC_SCADA_Integration_Contract.md` not yet present in repo | High | Isolate register mapping behind `IModbusCommunicationService` and contract DTOs so Phase 1–2 can be built and tested with mocks, then bound immediately once contract arrives. |
+| Contract drift between the PLC repository and `docs/contract/PLC_SCADA_Integration_Contract.md` | High | Treat the versioned contract as the single source of truth; isolate register mapping behind `IModbusCommunicationService` and contract DTOs, and update contract + tests together on any revision. |
 | Drag-and-drop Bento Box with mixed tile sizes adds UI complexity | Medium | Keep grid layout simple and deterministic (fixed column grid with span metadata + persisted tile order index) rather than building an overengineered freeform canvas. |
 | Concurrent SQLite backup during 10s logging causes lock/corruption | Medium | Use SQLite's online backup API (`SqliteConnection.BackupDatabase`) or synchronized transaction/connection handling in `DatabaseBackupService` and test under active logging. |
 | 1-day schedule pressure | High | Slice vertically, keep custom WPF charting and UI simple, and align abstractions strictly to the core services. |
