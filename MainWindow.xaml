@@ -5,8 +5,12 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:ScadaHmiWaterTank"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
+        Title="Simple Tank Level Monitoring &amp; Control System"
+        Height="450"
+        Width="800">
+    <Grid Margin="24">
+        <TextBlock Text="Simple Tank Level Monitoring &amp; Control System"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
     </Grid>
 </Window>
