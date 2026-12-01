@@ -27,13 +27,13 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
 **Goal:** Establish the verifiable MVVM + DI skeleton, Fluent theme baseline, SQLite persistence core, and contract-ready Modbus TCP abstraction.
 
 1. **Verify & Install Core Packages (`socket` + `ctx7`):**
-   - Inspect and add `CommunityToolkit.Mvvm`, `Microsoft.Extensions.DependencyInjection`, SQLite library, Modbus TCP library, `xUnit`, and `Reqnroll`.
-   - Verify WPF Fluent theme configuration for .NET 10 via `ctx7`.
+   - Inspect and add `CommunityToolkit.Mvvm`, `Microsoft.Extensions.DependencyInjection`, `Microsoft.Data.Sqlite` (latest), `NModbus` (latest), `xUnit`, and `Reqnroll` (no charting NuGet needed—Tank Level Trend uses custom WPF).
+   - Verify WPF Fluent theme configuration for .NET 10 and package APIs via `ctx7`.
 2. **Application Skeleton & Contracts:**
-   - Configure DI container in `App.xaml.cs`, base Fluent `ResourceDictionary` files, `/Common` custom exceptions, domain models, and service/repository interfaces (`IModbusCommunicationService`, `ITankMonitoringService`, `IMachineControlService`, `IAlarmManagementService`, `IDataLoggingService`, `IDatabaseBackupService`, `ITankLogRepository`).
+   - Configure DI container in `App.xaml.cs`, base Fluent `ResourceDictionary` files, `/Common` custom exceptions, domain models, persisted settings (`ISettingsService` for Modbus IP/port, polling interval, backup export path defaulting to Windows Downloads, and Bento layout), and service/repository interfaces (`IModbusCommunicationService`, `ITankMonitoringService`, `IMachineControlService`, `IAlarmManagementService`, `IDataLoggingService`, `IDatabaseBackupService`, `ITankLogRepository`).
 3. **SQLite & Modbus Core (TDD with `xUnit`):**
-   - Implement SQLite initialization, schema versioning/migrations, and parameterized `TankLogRepository` (6 required fields).
-   - Implement Modbus TCP client service + register conversion/validation aligned with `PLC_SCADA_Integration_Contract.md` (with graceful communication failure handling).
+   - Implement `Microsoft.Data.Sqlite` initialization, schema versioning/migrations, and parameterized `TankLogRepository` (6 required fields).
+   - Implement `NModbus` TCP client service + register conversion/validation aligned with `PLC_SCADA_Integration_Contract.md` and configurable IP/port/polling settings (with graceful communication failure handling).
 
 ### Checkpoint 1: Foundation Ready
 - [ ] `dotnet build` succeeds with zero warnings/errors on new code
@@ -47,7 +47,7 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
 **Goal:** Deliver every functional HMI feature in lean vertical slices (Service → ViewModel → Fluent Bento Box View) and verify behavior with `xUnit` and `Reqnroll`.
 
 1. **Slice A — Header, Settings Dialog & Bento Box Grid Shell:**
-   - Implement application header (title left, Settings cog top-right opening floating Settings dialog).
+   - Implement application header (title left, Settings cog top-right opening floating extensible Settings dialog for Modbus TCP IP/port, polling interval, and database backup export location).
    - Implement grid-based Bento Box dashboard supporting 1:1 and horizontal rectangular tiles, drag-and-drop reordering, and session-persisted layout.
 2. **Slice B — Monitoring & Operator Control Tiles:**
    - **Machine Start/Stop (1:1):** Start/Stop command with green running feedback and clear running/stopped state.
@@ -56,15 +56,15 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
    - **Alarm Threshold Configuration:** `0–100%` slider (default `80%`) synced to PLC.
 3. **Slice C — Alarming, 10s Logging, Trend & Database Backup:**
    - **Alarm Status (1:1):** Beacon illustration with red active/inactive distinction for **Tank Fault** and **High-Level** alarms.
-   - **Data Logging & Trend (Horizontal):** Non-blocking 10-second `DataLoggingService` writing to SQLite; horizontal **Tank Level Trend** displaying timestamps, percentages, and historical + live data.
-   - **Database Backup:** Consistent SQLite backup export to the Windows default Downloads folder from Settings, with success/error feedback.
+   - **Data Logging & Trend (Horizontal):** Non-blocking 10-second `DataLoggingService` writing to SQLite; custom WPF **Tank Level Trend** displaying timestamps, percentages, and historical + live data.
+   - **Database Backup:** Consistent SQLite backup export from Settings to a user-configurable export location (defaulting to the Windows Downloads folder), with success/error feedback.
 4. **BDD & Service Verification:**
-   - Write and pass `Reqnroll` Given–When–Then scenarios for all 10 prioritized behaviors (start/stop, fill/drain sliders & OFF, threshold config, high-level alarm, tank fault, live tank level, 10s historical logging, PLC comms failure, database backup) plus `xUnit` tests for ViewModels/services.
+   - Write and pass `Reqnroll` Given–When–Then scenarios for all 10 prioritized behaviors (start/stop, fill/drain sliders & OFF, threshold config, high-level alarm, tank fault, live tank level, 10s historical logging, PLC comms failure, database backup) plus `xUnit` tests for ViewModels/services/settings.
 
 ### Checkpoint 2: Feature Complete & Verified
 - [ ] All `xUnit` unit tests and `Reqnroll` BDD scenarios pass via `dotnet test`
 - [ ] All Bento Box tiles render cleanly, reorder via drag-and-drop, and persist arrangement across restarts
-- [ ] 10s SQLite logging runs without UI lag and backup produces a consistent file in Downloads
+- [ ] 10s SQLite logging runs without UI lag and backup produces a consistent file in the configured export folder (default: Downloads)
 
 ---
 
@@ -93,8 +93,4 @@ Dependencies & Contract (socket + ctx7 + PLC_SCADA_Integration_Contract.md)
 | `PLC_SCADA_Integration_Contract.md` not yet present in repo | High | Isolate register mapping behind `IModbusCommunicationService` and contract DTOs so Phase 1–2 can be built and tested with mocks, then bound immediately once contract arrives. |
 | Drag-and-drop Bento Box with mixed tile sizes adds UI complexity | Medium | Keep grid layout simple and deterministic (fixed column grid with span metadata + persisted tile order index) rather than building an overengineered freeform canvas. |
 | Concurrent SQLite backup during 10s logging causes lock/corruption | Medium | Use SQLite's online backup API (`SqliteConnection.BackupDatabase`) or synchronized transaction/connection handling in `DatabaseBackupService` and test under active logging. |
-| 1-day schedule pressure | High | Slice vertically, avoid custom charting/UI overengineering, and keep abstractions strictly aligned to the 6 core services. |
-
-## Next Step (After Roadmap Approval)
-
-Once `specs/mission.md`, `specs/tech-stack.md`, and `specs/roadmap.md` are approved, generate the detailed per-task execution plan (`tasks/plan.md` / `tasks/todo.md` or GitHub Issues per `AGENTS.md`) starting with Phase 1.
+| 1-day schedule pressure | High | Slice vertically, keep custom WPF charting and UI simple, and align abstractions strictly to the core services. |
