@@ -1,0 +1,52 @@
+using System.Windows;
+
+namespace ScadaHmiWaterTank.Controls
+{
+    /// <summary>
+    /// Pure Bento layout calculation, kept separate from measure/arrange for testing.
+    /// </summary>
+    internal static class BentoLayout
+    {
+        public const double Gap = 16;
+        public const double WideLayoutWidth = 1000;
+
+        public static (IReadOnlyList<Rect> Bounds, double TotalHeight) Calculate(
+            double width,
+            IReadOnlyList<int> spans)
+        {
+            ArgumentNullException.ThrowIfNull(spans);
+
+            var columns = width >= WideLayoutWidth ? 4 : 3;
+            var columnWidth = Math.Max(0.0, (width - (columns - 1) * Gap) / columns);
+
+            var bounds = new List<Rect>(spans.Count);
+            var y = 0.0;
+            var column = 0;
+
+            foreach (var rawSpan in spans)
+            {
+                var span = Math.Clamp(rawSpan, 1, 2);
+
+                if (column + span > columns)
+                {
+                    y += columnWidth + Gap;
+                    column = 0;
+                }
+
+                var x = column * (columnWidth + Gap);
+                var childWidth = span * columnWidth + (span - 1) * Gap;
+                bounds.Add(new Rect(x, y, childWidth, columnWidth));
+
+                column += span;
+                if (column >= columns)
+                {
+                    y += columnWidth + Gap;
+                    column = 0;
+                }
+            }
+
+            var totalHeight = y + (column > 0 ? columnWidth + Gap : 0);
+            return (bounds, totalHeight);
+        }
+    }
+}
