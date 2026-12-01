@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ScadaHmiWaterTank.csproj" />
+  <Project Path="tests/ScadaHmiWaterTank.Tests/ScadaHmiWaterTank.Tests.csproj" />
 </Solution>
