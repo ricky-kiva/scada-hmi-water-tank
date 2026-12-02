@@ -15,10 +15,12 @@ namespace ScadaHmiWaterTank.Modbus
         private readonly object _sync = new();
         private readonly SemaphoreSlim _requestLock = new(1, 1);
 
+        private TankSnapshot? _latestSnapshot;
         private IModbusClientTransport? _transport;
         private CancellationTokenSource? _pollingCancellation;
         private Task? _pollingTask;
         private bool _isConnected;
+        private MachineState? _lastMachineState;
         private ushort? _lastHeartbeat;
         private long _lastHeartbeatTimestamp;
         private double _alarmThreshold = ModbusRegisterMap.DefaultAlarmThreshold;
@@ -54,7 +56,7 @@ namespace ScadaHmiWaterTank.Modbus
             }
         }
 
-        public TankSnapshot? LatestSnapshot { get; private set; }
+        public TankSnapshot? LatestSnapshot => Volatile.Read(ref _latestSnapshot);
 
         public event EventHandler<TankSnapshot>? SnapshotReceived;
 
@@ -115,7 +117,8 @@ namespace ScadaHmiWaterTank.Modbus
                     FillCommand = fillCommand,
                     DrainCommand = drainCommand
                 };
-                snapshot = await NormalizeMachineCommandAsync(snapshot, cancellationToken).ConfigureAwait(false);
+                snapshot = await NormalizeMachineCommandAsync(snapshot, isConnectSync: true, cancellationToken)
+                    .ConfigureAwait(false);
 
                 lock (_sync)
                 {
@@ -154,7 +157,7 @@ namespace ScadaHmiWaterTank.Modbus
             {
                 var snapshot = await ReadPollStateAsync(cancellationToken).ConfigureAwait(false);
                 EnsureHeartbeatHealthy(snapshot);
-                snapshot = await NormalizeMachineCommandAsync(snapshot, cancellationToken)
+                snapshot = await NormalizeMachineCommandAsync(snapshot, isConnectSync: false, cancellationToken)
                     .ConfigureAwait(false);
                 Publish(snapshot);
                 return snapshot;
@@ -291,7 +294,7 @@ namespace ScadaHmiWaterTank.Modbus
                 {
                     var snapshot = await ReadPollStateAsync(cancellationToken).ConfigureAwait(false);
                     EnsureHeartbeatHealthy(snapshot);
-                    snapshot = await NormalizeMachineCommandAsync(snapshot, cancellationToken)
+                    snapshot = await NormalizeMachineCommandAsync(snapshot, isConnectSync: false, cancellationToken)
                         .ConfigureAwait(false);
                     Publish(snapshot);
                 }
@@ -500,9 +503,22 @@ namespace ScadaHmiWaterTank.Modbus
 
         private async Task<TankSnapshot> NormalizeMachineCommandAsync(
             TankSnapshot snapshot,
+            bool isConnectSync,
             CancellationToken cancellationToken)
         {
-            if (snapshot.MachineState == MachineState.Running || !snapshot.MachineCommand)
+            MachineState? previousState;
+            lock (_sync)
+            {
+                previousState = _lastMachineState;
+                _lastMachineState = snapshot.MachineState;
+            }
+
+            var shouldResetCoil = snapshot.MachineCommand
+                && ((isConnectSync && snapshot.MachineState != MachineState.Running)
+                    || snapshot.MachineState == MachineState.Fault
+                    || (previousState == MachineState.Fault && snapshot.MachineState == MachineState.Stopped));
+
+            if (!shouldResetCoil)
             {
                 return snapshot;
             }
@@ -656,6 +672,7 @@ namespace ScadaHmiWaterTank.Modbus
             {
                 wasConnected = _isConnected;
                 _isConnected = false;
+                _lastMachineState = null;
                 _lastHeartbeat = null;
                 if (ReferenceEquals(_transport, transport))
                 {
@@ -693,6 +710,7 @@ namespace ScadaHmiWaterTank.Modbus
             {
                 wasConnected = _isConnected;
                 _isConnected = false;
+                _lastMachineState = null;
                 _lastHeartbeat = null;
             }
 
@@ -704,7 +722,7 @@ namespace ScadaHmiWaterTank.Modbus
 
         private void Publish(TankSnapshot snapshot)
         {
-            LatestSnapshot = snapshot;
+            Volatile.Write(ref _latestSnapshot, snapshot);
             SnapshotReceived?.Invoke(this, snapshot);
         }
 

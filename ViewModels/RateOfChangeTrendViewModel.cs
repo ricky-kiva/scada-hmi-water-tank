@@ -6,7 +6,7 @@ using ScadaHmiWaterTank.Services;
 namespace ScadaHmiWaterTank.ViewModels
 {
     /// <summary>
-    /// Live in-memory rolling 10-minute trend for PLC TankLevelRateOfChange (never logged to SQLite).
+    /// Live in-memory rolling 5-minute trend for PLC TankLevelRateOfChange (never logged to SQLite).
     /// </summary>
     public sealed partial class RateOfChangeTrendViewModel : BentoTileViewModel, IDisposable
     {
