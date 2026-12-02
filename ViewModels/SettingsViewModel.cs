@@ -15,7 +15,7 @@ namespace ScadaHmiWaterTank.ViewModels
         public const int MinLoggingSeconds = 10;
         public const int MaxLoggingSeconds = 60;
         public const int MinRetentionDays = 1;
-        public const int MaxRetentionDays = 365;
+        public const int MaxRetentionDays = 365000;
         public const string PlcRepositoryUrl = "https://github.com/ricky-kiva/plc-water-tank";
 
         private readonly ISettingsService _settingsService;
@@ -277,9 +277,10 @@ namespace ScadaHmiWaterTank.ViewModels
             }
 
             if (!int.TryParse(LogRetentionDaysText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out logRetentionDays)
-                || logRetentionDays is < MinRetentionDays or > MaxRetentionDays)
+                || logRetentionDays < MinRetentionDays
+                || logRetentionDays > MaxRetentionDays)
             {
-                ValidationMessage = $"Log retention must be between {MinRetentionDays} and {MaxRetentionDays} days.";
+                ValidationMessage = $"Log retention must be a whole number of at least {MinRetentionDays} day.";
                 return false;
             }
 

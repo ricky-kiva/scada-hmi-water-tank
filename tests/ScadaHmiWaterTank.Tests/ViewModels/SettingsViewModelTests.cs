@@ -236,7 +236,7 @@ public sealed class SettingsViewModelTests
     [InlineData("2", 9, "7")]
     [InlineData("2", 61, "7")]
     [InlineData("2", 10, "0")]
-    [InlineData("2", 10, "366")]
+    [InlineData("2", 10, "-5")]
     [InlineData("2", 10, "bad")]
     public void Save_InvalidAutoRetryLoggingOrRetention_DoesNotPersist(
         string retryText,
@@ -259,6 +259,27 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal(0, _settings.SaveCount);
         Assert.NotEmpty(viewModel.ValidationMessage);
+    }
+
+    [Theory]
+    [InlineData(366)]
+    [InlineData(730)]
+    [InlineData(1825)]
+    public void Save_RetentionLongerThan365Days_PersistsSuccessfully(int days)
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = "502",
+            PollingIntervalText = "250",
+            BackupExportPath = @"D:\Exports",
+            LogRetentionDaysText = days.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(1, _settings.SaveCount);
+        Assert.Equal(days, _settings.Current.LogRetentionDays);
     }
 
     [Fact]

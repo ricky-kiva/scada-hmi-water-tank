@@ -77,7 +77,7 @@ namespace ScadaHmiWaterTank.Services
                 LoggingIntervalSeconds = settings.LoggingIntervalSeconds is >= 10 and <= 60
                     ? settings.LoggingIntervalSeconds
                     : defaults.LoggingIntervalSeconds,
-                LogRetentionDays = settings.LogRetentionDays is >= 1 and <= 365
+                LogRetentionDays = settings.LogRetentionDays >= 1
                     ? settings.LogRetentionDays
                     : defaults.LogRetentionDays,
                 BackupExportPath = string.IsNullOrWhiteSpace(settings.BackupExportPath)

@@ -9,8 +9,10 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource DashboardCanvasBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
-    <Grid Margin="24,20,24,20">
+    <Grid Margin="22,18,22,18">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -19,7 +21,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="Settings" Style="{StaticResource DialogTitleStyle}" />
             <TextBlock Text="Changes apply immediately and reconnect the Modbus client without restarting."
                        FontSize="12"
@@ -27,12 +29,12 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <!-- PLC Connection & Auto-Retry -->
-        <Border Grid.Row="1" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
+        <!-- 1. PLC Connection & Auto-Retry -->
+        <Border Grid.Row="1" Style="{StaticResource TileCardStyle}" Padding="14,12" Margin="0,0,0,10">
             <StackPanel>
-                <TextBlock Text="PLC Connection (Modbus TCP)" Style="{StaticResource DialogSectionTitleStyle}" />
+                <TextBlock Text="PLC Connection (Modbus TCP)" Style="{StaticResource DialogSectionTitleStyle}" Margin="0,0,0,8" />
 
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2*" />
                         <ColumnDefinition Width="12" />
@@ -52,7 +54,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="12" />
@@ -101,14 +103,11 @@
             </StackPanel>
         </Border>
 
-        <!-- Unified Logging, Retention & Database Backup Container -->
-        <Border Grid.Row="2" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
+        <!-- 2. Logging Container -->
+        <Border Grid.Row="2" Style="{StaticResource TileCardStyle}" Padding="14,12" Margin="0,0,0,10">
             <StackPanel>
-                <TextBlock Text="Logging, Retention &amp; Backup" Style="{StaticResource DialogSectionTitleStyle}" />
-
-                <!-- Logging Interval -->
-                <Grid Margin="0,0,0,4">
-                    <TextBlock Text="Logging interval" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                <Grid Margin="0,0,0,6">
+                    <TextBlock Text="Data Logging" Style="{StaticResource DialogSectionTitleStyle}" Margin="0" />
                     <TextBlock Text="{Binding LoggingIntervalSummary}"
                                HorizontalAlignment="Right"
                                Style="{StaticResource SecondaryMetricStyle}" />
@@ -120,53 +119,51 @@
                         IsMoveToPointEnabled="True"
                         Value="{Binding LoggingIntervalSeconds, Mode=TwoWay}"
                         AutomationProperties.Name="Data logging interval in seconds" />
-                <Grid Margin="0,2,0,12">
+                <Grid Margin="0,2,0,0">
                     <TextBlock Text="10 s" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <TextBlock Text="60 s" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" />
                 </Grid>
+            </StackPanel>
+        </Border>
 
-                <!-- Log Retention & Disable Automatic Deletion -->
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+        <!-- 3. Retention Period Container -->
+        <Border Grid.Row="3" Style="{StaticResource TileCardStyle}" Padding="14,12" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Retention Period" Style="{StaticResource DialogSectionTitleStyle}" Margin="0,0,0,8" />
 
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Retention period (1–365 days)" Style="{StaticResource FieldLabelStyle}" />
-                        <StackPanel Orientation="Horizontal">
-                            <TextBox Text="{Binding LogRetentionDaysText, UpdateSourceTrigger=PropertyChanged}"
-                                     Width="84"
-                                     AutomationProperties.Name="Log retention period in days">
-                                <TextBox.Style>
-                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-                                        <Setter Property="IsEnabled" Value="True" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding DisableAutoLogDeletion}" Value="True">
-                                                <Setter Property="IsEnabled" Value="False" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBox.Style>
-                            </TextBox>
-                            <TextBlock Text="days"
-                                       VerticalAlignment="Center"
-                                       Margin="6,0,0,0"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" />
-                        </StackPanel>
-                    </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBox Text="{Binding LogRetentionDaysText, UpdateSourceTrigger=PropertyChanged}"
+                             Width="100"
+                             AutomationProperties.Name="Log retention period in days">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                <Setter Property="IsEnabled" Value="True" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DisableAutoLogDeletion}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                    <TextBlock Text="days (expired rows pruned once per day)"
+                               VerticalAlignment="Center"
+                               Margin="8,0,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
 
-                    <CheckBox Grid.Column="2"
-                              Content="Disable automatic log deletion"
-                              IsChecked="{Binding DisableAutoLogDeletion, Mode=TwoWay}"
-                              VerticalAlignment="Bottom"
-                              Margin="8,0,0,6"
-                              AutomationProperties.Name="Disable automatic log deletion" />
-                </Grid>
+                <CheckBox Content="Disable automatic log deletion"
+                          IsChecked="{Binding DisableAutoLogDeletion, Mode=TwoWay}"
+                          AutomationProperties.Name="Disable automatic log deletion" />
+            </StackPanel>
+        </Border>
 
-                <!-- Backup Export Folder -->
-                <TextBlock Text="Backup export folder" Style="{StaticResource FieldLabelStyle}" />
+        <!-- 4. Backup Export Container -->
+        <Border Grid.Row="4" Style="{StaticResource TileCardStyle}" Padding="14,12" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Backup Export" Style="{StaticResource DialogSectionTitleStyle}" Margin="0,0,0,8" />
+                <TextBlock Text="Export folder" Style="{StaticResource FieldLabelStyle}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -186,7 +183,7 @@
         </Border>
 
         <!-- Validation Banner -->
-        <Border Grid.Row="3" Margin="0,0,0,14">
+        <Border Grid.Row="5" Margin="0,0,0,10">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource CriticalBannerStyle}">
                     <Setter Property="Visibility" Value="Visible" />
@@ -211,7 +208,7 @@
         </Border>
 
         <!-- Dialog Actions -->
-        <Grid Grid.Row="4" Margin="0,0,0,14">
+        <Grid Grid.Row="6" Margin="0,0,0,10">
             <Button Content="Reset"
                     Command="{Binding ResetCommand}"
                     HorizontalAlignment="Left"
@@ -234,7 +231,7 @@
         </Grid>
 
         <!-- GitHub PLC Repository Reference -->
-        <WrapPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Center">
+        <WrapPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Center">
             <TextBlock Text="The PLC program for this application can be found on GitHub: "
                        FontSize="11.5"
                        Foreground="{DynamicResource TextSecondaryBrush}"

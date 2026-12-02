@@ -13,7 +13,7 @@ namespace ScadaHmiWaterTank.Services
         public const int MinIntervalSeconds = 10;
         public const int MaxIntervalSeconds = 60;
         public const int MinRetentionDays = 1;
-        public const int MaxRetentionDays = 365;
+        public const int MaxSafeRetentionDays = 365000;
         private static readonly TimeSpan RetentionPruneCadence = TimeSpan.FromDays(1);
 
         private readonly ITankMonitoringService _monitoringService;
@@ -163,7 +163,7 @@ namespace ScadaHmiWaterTank.Services
                 return;
             }
 
-            var retentionDays = Math.Clamp(settings.LogRetentionDays, MinRetentionDays, MaxRetentionDays);
+            var retentionDays = Math.Clamp(settings.LogRetentionDays, MinRetentionDays, MaxSafeRetentionDays);
             var cutoff = now - TimeSpan.FromDays(retentionDays);
             await _repository.DeleteOlderThanAsync(cutoff, cancellationToken).ConfigureAwait(false);
             _lastPruneUtc = now;
