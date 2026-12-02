@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using Microsoft.Data.Sqlite;
@@ -10,6 +11,12 @@ namespace ScadaHmiWaterTank.Services
     /// </summary>
     public sealed class DatabaseBackupService : IDatabaseBackupService, IDisposable
     {
+        private const int BusyTimeoutMilliseconds = 5000;
+        private static readonly TimeSpan BackupRetryBudget = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan BackupRetryDelay = TimeSpan.FromMilliseconds(25);
+        private const int SqliteBusyErrorCode = 5;
+        private const int SqliteLockedErrorCode = 6;
+
         private readonly string _sourceDatabasePath;
         private readonly TimeProvider _timeProvider;
         private readonly SemaphoreSlim _backupLock = new(1, 1);
@@ -54,34 +61,27 @@ namespace ScadaHmiWaterTank.Services
                     }
 
                     Directory.CreateDirectory(normalizedFolder);
-                    destinationPath = BuildUniqueBackupPath(normalizedFolder, _timeProvider.GetLocalNow());
 
-                    var sourceConnectionString = new SqliteConnectionStringBuilder
+                    var startedAt = Stopwatch.GetTimestamp();
+                    while (true)
                     {
-                        DataSource = _sourceDatabasePath,
-                        Mode = SqliteOpenMode.ReadWrite,
-                        Pooling = false,
-                        DefaultTimeout = 5
-                    }.ToString();
+                        cancellationToken.ThrowIfCancellationRequested();
+                        destinationPath = BuildUniqueBackupPath(normalizedFolder, _timeProvider.GetLocalNow());
 
-                    var destinationConnectionString = new SqliteConnectionStringBuilder
-                    {
-                        DataSource = destinationPath,
-                        Mode = SqliteOpenMode.ReadWriteCreate,
-                        Pooling = false
-                    }.ToString();
-
-                    using var sourceConnection = new SqliteConnection(sourceConnectionString);
-                    using var destinationConnection = new SqliteConnection(destinationConnectionString);
-
-                    sourceConnection.Open();
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    destinationConnection.Open();
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    sourceConnection.BackupDatabase(destinationConnection);
-                    return destinationPath;
+                        try
+                        {
+                            ExecuteBackup(destinationPath, cancellationToken);
+                            return destinationPath;
+                        }
+                        catch (SqliteException exception) when (
+                            IsTransientLockError(exception)
+                            && Stopwatch.GetElapsedTime(startedAt) < BackupRetryBudget)
+                        {
+                            TryDeletePartialFile(destinationPath);
+                            destinationPath = null;
+                            WaitForRetry(cancellationToken);
+                        }
+                    }
                 }, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -103,6 +103,60 @@ namespace ScadaHmiWaterTank.Services
             {
                 _backupLock.Release();
             }
+        }
+
+        private void ExecuteBackup(string destinationPath, CancellationToken cancellationToken)
+        {
+            var sourceConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = _sourceDatabasePath,
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false,
+                DefaultTimeout = 5
+            }.ToString();
+
+            var destinationConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = destinationPath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Pooling = false
+            }.ToString();
+
+            using var sourceConnection = new SqliteConnection(sourceConnectionString);
+            using var destinationConnection = new SqliteConnection(destinationConnectionString);
+
+            sourceConnection.Open();
+            ConfigureBusyTimeout(sourceConnection);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            destinationConnection.Open();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            sourceConnection.BackupDatabase(destinationConnection);
+        }
+
+        private static void ConfigureBusyTimeout(SqliteConnection connection)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA busy_timeout = {BusyTimeoutMilliseconds};";
+            command.ExecuteNonQuery();
+        }
+
+        private static bool IsTransientLockError(SqliteException exception)
+        {
+            return exception.SqliteErrorCode is SqliteBusyErrorCode or SqliteLockedErrorCode;
+        }
+
+        private static void WaitForRetry(CancellationToken cancellationToken)
+        {
+            if (cancellationToken.CanBeCanceled)
+            {
+                cancellationToken.WaitHandle.WaitOne(BackupRetryDelay);
+                cancellationToken.ThrowIfCancellationRequested();
+                return;
+            }
+
+            Thread.Sleep(BackupRetryDelay);
         }
 
         public void Dispose()

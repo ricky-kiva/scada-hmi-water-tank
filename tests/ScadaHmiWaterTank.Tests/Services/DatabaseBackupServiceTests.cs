@@ -88,7 +88,7 @@ public sealed class DatabaseBackupServiceTests : IAsyncLifetime
             await repository.InsertAsync(new TankLogEntry(baseTime.AddSeconds(i), 20.0 + i, 10.0, 0.0, false, false));
         }
 
-        var service = new DatabaseBackupService(_sourceDatabasePath);
+        using var service = new DatabaseBackupService(_sourceDatabasePath);
         using var cts = new CancellationTokenSource();
 
         var writerTask = Task.Run(async () =>
@@ -102,11 +102,26 @@ public sealed class DatabaseBackupServiceTests : IAsyncLifetime
             }
         });
 
-        var firstBackup = await service.CreateBackupAsync(_exportDirectory);
-        await Task.Delay(30);
-        var secondBackup = await service.CreateBackupAsync(_exportDirectory);
-
-        await writerTask;
+        string firstBackup;
+        string secondBackup;
+        try
+        {
+            firstBackup = await service.CreateBackupAsync(_exportDirectory);
+            await Task.Delay(30);
+            secondBackup = await service.CreateBackupAsync(_exportDirectory);
+            await writerTask;
+        }
+        finally
+        {
+            cts.Cancel();
+            try
+            {
+                await writerTask;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
 
         foreach (var backupPath in new[] { firstBackup, secondBackup })
         {
@@ -128,6 +143,54 @@ public sealed class DatabaseBackupServiceTests : IAsyncLifetime
                 baseTime.AddMinutes(5));
             Assert.True(exportedRows.Count >= 5);
         }
+    }
+
+    [Fact]
+    public async Task CreateBackupAsync_WhenDatabaseTemporarilyLocked_RetriesAndSucceeds()
+    {
+        var repository = new TankLogRepository(_sourceDatabasePath);
+        var timestamp = new DateTimeOffset(2026, 12, 2, 14, 0, 0, TimeSpan.Zero);
+        var entry = new TankLogEntry(timestamp, 64.0, 20.0, 0.0, false, false);
+        await repository.InsertAsync(entry);
+
+        await using var lockConnection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _sourceDatabasePath,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false
+        }.ToString());
+        await lockConnection.OpenAsync();
+
+        await using (var pragmaCommand = lockConnection.CreateCommand())
+        {
+            pragmaCommand.CommandText = "PRAGMA journal_mode = DELETE;";
+            await pragmaCommand.ExecuteNonQueryAsync();
+        }
+
+        await using (var lockCommand = lockConnection.CreateCommand())
+        {
+            lockCommand.CommandText = "BEGIN EXCLUSIVE;";
+            await lockCommand.ExecuteNonQueryAsync();
+        }
+
+        using var service = new DatabaseBackupService(_sourceDatabasePath);
+        var backupTask = service.CreateBackupAsync(_exportDirectory);
+
+        await Task.Delay(150);
+
+        await using (var commitCommand = lockConnection.CreateCommand())
+        {
+            commitCommand.CommandText = "COMMIT;";
+            await commitCommand.ExecuteNonQueryAsync();
+        }
+
+        var backupPath = await backupTask;
+
+        Assert.True(File.Exists(backupPath));
+        var rows = await new TankLogRepository(backupPath).QueryAsync(
+            timestamp.AddMinutes(-1),
+            timestamp.AddMinutes(1));
+        Assert.Equal([entry], rows);
     }
 
     [Fact]
