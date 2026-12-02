@@ -66,6 +66,10 @@ namespace ScadaHmiWaterTank.Services
                     provider.GetRequiredService<ITankLogRepository>(),
                     provider.GetRequiredService<ITankMonitoringService>(),
                     provider.GetRequiredService<IUiDispatcher>()));
+            services.AddSingleton<BentoTileViewModel>(
+                provider => new RateOfChangeTrendViewModel(
+                    provider.GetRequiredService<ITankMonitoringService>(),
+                    provider.GetRequiredService<IUiDispatcher>()));
 
             services.AddTransient<SettingsViewModel>();
             services.AddSingleton<Func<SettingsViewModel>>(
@@ -80,7 +84,11 @@ namespace ScadaHmiWaterTank.Services
 
         private static void LaunchHttpsUrl(string url)
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            }
         }
     }
 }

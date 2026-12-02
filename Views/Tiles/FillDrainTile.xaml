@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.FillDrainTile"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -62,13 +63,13 @@
                                 VerticalAlignment="Center" />
 
                         <TextBox Grid.Column="2"
+                                 Style="{StaticResource NumericInputTextBoxStyle}"
+                                 controls:NumericInputHelper.IsPercentRestricted="True"
                                  Text="{Binding FillInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 Width="54"
+                                 Width="58"
                                  FontSize="16"
                                  FontWeight="SemiBold"
                                  TextAlignment="Right"
-                                 Padding="4,2"
-                                 VerticalContentAlignment="Center"
                                  Typography.NumeralAlignment="Tabular"
                                  GotKeyboardFocus="OnFillInputGotFocus"
                                  LostKeyboardFocus="OnFillInputLostFocus"
@@ -134,13 +135,13 @@
                                 VerticalAlignment="Center" />
 
                         <TextBox Grid.Column="2"
+                                 Style="{StaticResource NumericInputTextBoxStyle}"
+                                 controls:NumericInputHelper.IsPercentRestricted="True"
                                  Text="{Binding DrainInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 Width="54"
+                                 Width="58"
                                  FontSize="16"
                                  FontWeight="SemiBold"
                                  TextAlignment="Right"
-                                 Padding="4,2"
-                                 VerticalContentAlignment="Center"
                                  Typography.NumeralAlignment="Tabular"
                                  GotKeyboardFocus="OnDrainInputGotFocus"
                                  LostKeyboardFocus="OnDrainInputLostFocus"

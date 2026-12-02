@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using ScadaHmiWaterTank.Controls;
 using ScadaHmiWaterTank.ViewModels;
@@ -8,6 +9,9 @@ namespace ScadaHmiWaterTank
 {
     public partial class MainWindow : Window
     {
+        private const double CompactHeaderWidth = 1040;
+        private const double CompactFooterWidth = 1140;
+
         private readonly MainViewModel _viewModel;
         private readonly Func<SettingsViewModel> _settingsFactory;
         private Point _dragStart;
@@ -66,6 +70,27 @@ namespace ScadaHmiWaterTank
                 _viewModel.HasStatusAlert = true;
                 _viewModel.StatusText = $"Settings failed: {exception.Message}";
             }
+        }
+
+        private void HeaderGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var isCompact = e.NewSize.Width < CompactHeaderWidth;
+            Grid.SetColumnSpan(HeaderTitleBlock, isCompact ? 2 : 1);
+            Grid.SetRow(HeaderControlsPanel, isCompact ? 1 : 0);
+            Grid.SetColumn(HeaderControlsPanel, isCompact ? 0 : 1);
+            Grid.SetColumnSpan(HeaderControlsPanel, isCompact ? 2 : 1);
+            HeaderControlsPanel.HorizontalAlignment = isCompact ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            HeaderControlsPanel.Margin = isCompact ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+        }
+
+        private void FooterGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var isCompact = e.NewSize.Width < CompactFooterWidth;
+            Grid.SetRow(FooterPlcNotePanel, isCompact ? 1 : 0);
+            Grid.SetColumn(FooterPlcNotePanel, isCompact ? 0 : 2);
+            Grid.SetColumnSpan(FooterPlcNotePanel, isCompact ? 3 : 1);
+            FooterPlcNotePanel.HorizontalAlignment = isCompact ? HorizontalAlignment.Center : HorizontalAlignment.Right;
+            FooterPlcNotePanel.Margin = isCompact ? new Thickness(0, 2, 0, 0) : new Thickness(12, 0, 0, 0);
         }
 
         private void TileCard_PreviewKeyDown(object sender, KeyEventArgs e)
