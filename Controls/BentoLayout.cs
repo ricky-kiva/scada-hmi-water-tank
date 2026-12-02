@@ -3,12 +3,14 @@ using System.Windows;
 namespace ScadaHmiWaterTank.Controls
 {
     /// <summary>
-    /// Pure Bento layout calculation, kept separate from measure/arrange for testing.
+    /// Pure responsive Bento layout calculation:
+    /// 4 columns at desktop widths (1/4 square, 1/2 rectangle), 3 at medium, 2 at minimum width.
     /// </summary>
     internal static class BentoLayout
     {
         public const double Gap = 16;
         public const double WideLayoutWidth = 1000;
+        public const double MediumLayoutWidth = 700;
 
         public static (IReadOnlyList<Rect> Bounds, double TotalHeight) Calculate(
             double width,
@@ -16,7 +18,11 @@ namespace ScadaHmiWaterTank.Controls
         {
             ArgumentNullException.ThrowIfNull(spans);
 
-            var columns = width >= WideLayoutWidth ? 4 : 3;
+            var columns = width >= WideLayoutWidth
+                ? 4
+                : width >= MediumLayoutWidth
+                    ? 3
+                    : 2;
             var columnWidth = Math.Max(0.0, (width - (columns - 1) * Gap) / columns);
 
             var bounds = new List<Rect>(spans.Count);

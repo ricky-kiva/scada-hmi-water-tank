@@ -55,4 +55,18 @@ public sealed class BentoLayoutTests
         Assert.Equal(3, bounds.Count(bound => bound.Y > 0));
         Assert.Equal(columnWidth * 2 + BentoLayout.Gap, totalHeight, precision: 3);
     }
+
+    [Fact]
+    public void Calculate_AtMinimumWidth_MaintainsTwoColumnGrid()
+    {
+        var spans = new[] { 1, 1, 1, 1, 2 };
+
+        var (bounds, _) = BentoLayout.Calculate(540, spans);
+
+        var columnWidth = (540 - BentoLayout.Gap) / 2;
+        Assert.Equal(2, bounds.Count(bound => bound.Y == 0));
+        Assert.Equal(2, bounds.Count(bound => bound.Y > 0 && bound.Width < 300));
+        Assert.Equal(0, bounds[4].X);
+        Assert.Equal(columnWidth * 2 + BentoLayout.Gap, bounds[4].Width, precision: 3);
+    }
 }

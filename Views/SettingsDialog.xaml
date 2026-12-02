@@ -2,12 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Settings"
-        Width="480"
+        Width="500"
         SizeToContent="Height"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource DashboardCanvasBrush}"
+        Background="{DynamicResource DashboardCanvasBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid Margin="24">
         <Grid.RowDefinitions>
@@ -16,21 +16,21 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock Text="Dashboard settings" Style="{StaticResource DialogTitleStyle}" />
+            <TextBlock Text="Dashboard Settings" Style="{StaticResource DialogTitleStyle}" />
             <TextBlock Text="Changes apply immediately and reconnect the Modbus client without restarting."
                        FontSize="12"
-                       Foreground="{StaticResource TextSecondaryBrush}"
-                       TextWrapping="Wrap"
-                       TextTrimming="None" />
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" />
         </StackPanel>
 
-        <!-- PLC Connection Section -->
+        <!-- PLC Connection & Auto-Retry -->
         <Border Grid.Row="1" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock Text="PLC connection (Modbus TCP)" Style="{StaticResource DialogSectionTitleStyle}" />
+                <TextBlock Text="PLC Connection (Modbus TCP)" Style="{StaticResource DialogSectionTitleStyle}" />
 
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
@@ -52,27 +52,82 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Text="Polling interval (200 to 500 ms)" Style="{StaticResource FieldLabelStyle}" />
-                <Grid>
+                <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Text="{Binding PollingIntervalText, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Polling interval" />
-                    <TextBlock Grid.Column="1"
-                               Text="ms"
-                               VerticalAlignment="Center"
-                               Margin="8,0,0,0"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Polling interval (200–500 ms)" Style="{StaticResource FieldLabelStyle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding PollingIntervalText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Polling interval" />
+                            <TextBlock Grid.Column="1"
+                                       Text="ms"
+                                       VerticalAlignment="Center"
+                                       Margin="6,0,0,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Retry interval (5–3600 s)" Style="{StaticResource FieldLabelStyle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding AutoRetryIntervalText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding AutoRetryEnabled}"
+                                     AutomationProperties.Name="Auto-retry interval in seconds" />
+                            <TextBlock Grid.Column="1"
+                                       Text="s"
+                                       VerticalAlignment="Center"
+                                       Margin="6,0,0,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <CheckBox Content="Auto-retry connection when PLC is disconnected"
+                          IsChecked="{Binding AutoRetryEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="Auto-retry connection" />
+            </StackPanel>
+        </Border>
+
+        <!-- Historical Logging -->
+        <Border Grid.Row="2" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <TextBlock Text="Data Logging Interval" Style="{StaticResource DialogSectionTitleStyle}" Margin="0" />
+                    <TextBlock Text="{Binding LoggingIntervalSummary}"
+                               HorizontalAlignment="Right"
+                               Style="{StaticResource SecondaryMetricStyle}" />
+                </Grid>
+                <Slider Minimum="10"
+                        Maximum="60"
+                        SmallChange="1"
+                        LargeChange="5"
+                        IsMoveToPointEnabled="True"
+                        Value="{Binding LoggingIntervalSeconds, Mode=TwoWay}"
+                        AutomationProperties.Name="Data logging interval in seconds" />
+                <Grid Margin="0,4,0,0">
+                    <TextBlock Text="10 s" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Text="60 s" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" />
                 </Grid>
             </StackPanel>
         </Border>
 
-        <!-- Data Backup Section -->
-        <Border Grid.Row="2" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
+        <!-- Data Backup -->
+        <Border Grid.Row="3" Style="{StaticResource TileCardStyle}" Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock Text="Database backup" Style="{StaticResource DialogSectionTitleStyle}" />
+                <TextBlock Text="Database Backup" Style="{StaticResource DialogSectionTitleStyle}" />
                 <TextBlock Text="Export folder" Style="{StaticResource FieldLabelStyle}" />
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -93,7 +148,7 @@
         </Border>
 
         <!-- Validation Banner -->
-        <Border Grid.Row="3" Margin="0,0,0,16">
+        <Border Grid.Row="4" Margin="0,0,0,16">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource CriticalBannerStyle}">
                     <Setter Property="Visibility" Value="Visible" />
@@ -108,7 +163,7 @@
                 <TextBlock Text="&#xE783;"
                            FontFamily="Segoe Fluent Icons"
                            FontSize="14"
-                           Foreground="{StaticResource StatusCriticalBrush}"
+                           Foreground="{DynamicResource StatusCriticalBrush}"
                            VerticalAlignment="Center"
                            Margin="0,0,8,0" />
                 <TextBlock Text="{Binding ValidationMessage}"
@@ -117,16 +172,27 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Cancel"
-                    IsCancel="True"
-                    MinWidth="92"
-                    Margin="0,0,8,0" />
-            <Button Content="Save and apply"
-                    Command="{Binding SaveCommand}"
-                    IsDefault="True"
-                    Style="{StaticResource PrimaryActionButtonStyle}"
-                    MinWidth="128" />
-        </StackPanel>
+        <!-- Dialog Actions -->
+        <Grid Grid.Row="5">
+            <Button Content="Reset"
+                    Command="{Binding ResetCommand}"
+                    HorizontalAlignment="Left"
+                    Style="{StaticResource SubtleActionButtonStyle}"
+                    MinWidth="84"
+                    ToolTip="Restore default settings"
+                    AutomationProperties.Name="Reset to default settings" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel"
+                        IsCancel="True"
+                        MinWidth="88"
+                        Margin="0,0,8,0" />
+                <Button Content="Save and apply"
+                        Command="{Binding SaveCommand}"
+                        IsDefault="True"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        MinWidth="128" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

@@ -1,6 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
+using ScadaHmiWaterTank.Controls;
 using ScadaHmiWaterTank.ViewModels;
 using ScadaHmiWaterTank.Views;
 
@@ -90,13 +90,20 @@ namespace ScadaHmiWaterTank
 
         private void Tiles_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (!IsWithinDragHandle(e.OriginalSource as DependencyObject))
+            var source = e.OriginalSource as DependencyObject;
+            if (!BentoDragDropHelper.IsWithinDragHandle(source))
             {
+                _draggedTile = null;
                 return;
             }
 
-            _draggedTile = FindTile(e.OriginalSource as DependencyObject);
+            _draggedTile = BentoDragDropHelper.FindTile(source);
             _dragStart = e.GetPosition(this);
+        }
+
+        private void Tiles_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            _draggedTile = null;
         }
 
         private void Tiles_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -117,7 +124,8 @@ namespace ScadaHmiWaterTank
             _draggedTile = null;
             try
             {
-                DragDrop.DoDragDrop(this, tile, DragDropEffects.Move);
+                var data = BentoDragDropHelper.CreateDragData(tile);
+                DragDrop.DoDragDrop(BentoItemsControl, data, DragDropEffects.Move);
             }
             finally
             {
@@ -127,14 +135,15 @@ namespace ScadaHmiWaterTank
 
         private void Tiles_DragOver(object sender, DragEventArgs e)
         {
-            if (e.Data.GetData(typeof(BentoTileViewModel)) is not BentoTileViewModel source)
+            var source = BentoDragDropHelper.TryGetDraggedTile(e.Data);
+            if (source is null)
             {
                 e.Effects = DragDropEffects.None;
                 e.Handled = true;
                 return;
             }
 
-            var target = FindTile(e.OriginalSource as DependencyObject);
+            var target = BentoDragDropHelper.FindTile(e.OriginalSource as DependencyObject);
             foreach (var tile in _viewModel.Tiles)
             {
                 tile.IsDragTarget = target is not null
@@ -160,12 +169,13 @@ namespace ScadaHmiWaterTank
         {
             try
             {
-                if (e.Data.GetData(typeof(BentoTileViewModel)) is not BentoTileViewModel source)
+                var source = BentoDragDropHelper.TryGetDraggedTile(e.Data);
+                if (source is null)
                 {
                     return;
                 }
 
-                var target = FindTile(e.OriginalSource as DependencyObject);
+                var target = BentoDragDropHelper.FindTile(e.OriginalSource as DependencyObject);
                 if (target is not null && !string.Equals(source.Id, target.Id, StringComparison.Ordinal))
                 {
                     _viewModel.MoveTile(source.Id, target.Id);
@@ -175,36 +185,6 @@ namespace ScadaHmiWaterTank
             {
                 _viewModel.ClearDragTargets();
             }
-        }
-
-        private static BentoTileViewModel? FindTile(DependencyObject? source)
-        {
-            while (source is not null)
-            {
-                if (source is FrameworkElement { DataContext: BentoTileViewModel tile })
-                {
-                    return tile;
-                }
-
-                source = VisualTreeHelper.GetParent(source);
-            }
-
-            return null;
-        }
-
-        private static bool IsWithinDragHandle(DependencyObject? source)
-        {
-            while (source is not null)
-            {
-                if (source is FrameworkElement { Tag: "DragHandle" })
-                {
-                    return true;
-                }
-
-                source = VisualTreeHelper.GetParent(source);
-            }
-
-            return false;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Modbus;
@@ -6,13 +7,14 @@ using ScadaHmiWaterTank.ViewModels;
 namespace ScadaHmiWaterTank.Services
 {
     /// <summary>
-    /// Composition root registrations shared by the application and future tests.
+    /// Composition root registrations shared by the application and tests.
     /// </summary>
     public static class ServiceRegistration
     {
         public static IServiceCollection AddApplicationServices(this IServiceCollection services)
         {
             services.AddSingleton<ISettingsService>(_ => new SettingsService());
+            services.AddSingleton<IThemeService, ThemeService>();
             services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
 
             services.AddSingleton<ModbusConnectionProvider>();
@@ -37,7 +39,8 @@ namespace ScadaHmiWaterTank.Services
             services.AddSingleton<IDataLoggingService>(
                 provider => new DataLoggingService(
                     provider.GetRequiredService<ITankMonitoringService>(),
-                    provider.GetRequiredService<ITankLogRepository>()));
+                    provider.GetRequiredService<ITankLogRepository>(),
+                    provider.GetRequiredService<ISettingsService>()));
 
             services.AddSingleton<BentoTileViewModel>(
                 provider => new TankLevelViewModel(
@@ -54,12 +57,8 @@ namespace ScadaHmiWaterTank.Services
                     provider.GetRequiredService<ITankMonitoringService>(),
                     provider.GetRequiredService<IUiDispatcher>()));
             services.AddSingleton<BentoTileViewModel>(
-                provider => new AlarmThresholdViewModel(
-                    provider.GetRequiredService<IMachineControlService>(),
-                    provider.GetRequiredService<ITankMonitoringService>(),
-                    provider.GetRequiredService<IUiDispatcher>()));
-            services.AddSingleton<BentoTileViewModel>(
                 provider => new AlarmStatusViewModel(
+                    provider.GetRequiredService<IMachineControlService>(),
                     provider.GetRequiredService<ITankMonitoringService>(),
                     provider.GetRequiredService<IUiDispatcher>()));
             services.AddSingleton<BentoTileViewModel>(
@@ -72,10 +71,16 @@ namespace ScadaHmiWaterTank.Services
             services.AddSingleton<Func<SettingsViewModel>>(
                 provider => () => provider.GetRequiredService<SettingsViewModel>());
 
+            services.AddSingleton<Action<string>>(_ => LaunchHttpsUrl);
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<MainWindow>();
 
             return services;
+        }
+
+        private static void LaunchHttpsUrl(string url)
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
     }
 }
