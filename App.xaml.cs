@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using ScadaHmiWaterTank.Services;
+using ScadaHmiWaterTank.ViewModels;
 
 namespace ScadaHmiWaterTank
 {
@@ -16,11 +17,30 @@ namespace ScadaHmiWaterTank
             services.AddApplicationServices();
             _serviceProvider = services.BuildServiceProvider();
 
+            var settings = _serviceProvider.GetRequiredService<ISettingsService>().Load();
+            var themeService = _serviceProvider.GetRequiredService<IThemeService>();
+            themeService.ApplyTheme(settings.IsDarkTheme ?? themeService.IsSystemDarkTheme());
+
             _serviceProvider.GetRequiredService<MainWindow>().Show();
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
+            if (_serviceProvider is not null)
+            {
+                try
+                {
+                    _serviceProvider.GetService<MainViewModel>()?
+                        .ShutdownAsync()
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (Exception exception)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Shutdown failed: {exception}");
+                }
+            }
+
             _serviceProvider?.Dispose();
             base.OnExit(e);
         }

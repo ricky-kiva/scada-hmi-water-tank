@@ -71,6 +71,15 @@ namespace ScadaHmiWaterTank.Services
                 ModbusIpAddress = string.IsNullOrWhiteSpace(settings.ModbusIpAddress)
                     ? defaults.ModbusIpAddress
                     : settings.ModbusIpAddress,
+                AutoRetryIntervalMinutes = settings.AutoRetryIntervalMinutes is >= 1 and <= 60
+                    ? settings.AutoRetryIntervalMinutes
+                    : defaults.AutoRetryIntervalMinutes,
+                LoggingIntervalSeconds = settings.LoggingIntervalSeconds is >= 10 and <= 60
+                    ? settings.LoggingIntervalSeconds
+                    : defaults.LoggingIntervalSeconds,
+                LogRetentionDays = settings.LogRetentionDays >= 1
+                    ? settings.LogRetentionDays
+                    : defaults.LogRetentionDays,
                 BackupExportPath = string.IsNullOrWhiteSpace(settings.BackupExportPath)
                     ? defaults.BackupExportPath
                     : settings.BackupExportPath,

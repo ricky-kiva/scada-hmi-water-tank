@@ -22,6 +22,8 @@ namespace ScadaHmiWaterTank.Modbus
         private ushort? _lastHeartbeat;
         private long _lastHeartbeatTimestamp;
         private double _alarmThreshold = ModbusRegisterMap.DefaultAlarmThreshold;
+        private double _fillCommand;
+        private double _drainCommand;
 
         public ModbusCommunicationService(ModbusConnectionOptions options)
             : this(options, () => new NModbusTcpTransport(options))
@@ -88,6 +90,11 @@ namespace ScadaHmiWaterTank.Modbus
                     .ConfigureAwait(false);
 
                 var threshold = ModbusRegisterConverter.DecodeFloat32(holdingRegisters.AsSpan(4, 2));
+                var fillCommand = ModbusRegisterConverter.DecodeFloat32(holdingRegisters.AsSpan(0, 2));
+                var drainCommand = ModbusRegisterConverter.DecodeFloat32(holdingRegisters.AsSpan(2, 2));
+                SetFillCommand(fillCommand);
+                SetDrainCommand(drainCommand);
+
                 if (threshold == 0.0)
                 {
                     SetAlarmThreshold(ModbusRegisterMap.DefaultAlarmThreshold);
@@ -102,7 +109,12 @@ namespace ScadaHmiWaterTank.Modbus
                     SetAlarmThreshold(threshold);
                 }
 
-                snapshot = snapshot with { AlarmThreshold = GetAlarmThreshold() };
+                snapshot = snapshot with
+                {
+                    AlarmThreshold = GetAlarmThreshold(),
+                    FillCommand = fillCommand,
+                    DrainCommand = drainCommand
+                };
                 snapshot = await NormalizeMachineCommandAsync(snapshot, cancellationToken).ConfigureAwait(false);
 
                 lock (_sync)
@@ -158,7 +170,8 @@ namespace ScadaHmiWaterTank.Modbus
             double percent,
             CancellationToken cancellationToken = default)
         {
-            var values = ModbusRegisterConverter.EncodePercent(percent);
+            var clamped = ModbusRegisterConverter.ClampPercent(percent);
+            var values = ModbusRegisterConverter.EncodeFloat32(clamped);
             await WriteCheckedAsync(
                     (transport, token) => transport.WriteMultipleRegistersAsync(
                         ModbusRegisterMap.FillCommandAddress,
@@ -166,13 +179,16 @@ namespace ScadaHmiWaterTank.Modbus
                         token),
                     cancellationToken)
                 .ConfigureAwait(false);
+
+            SetFillCommand(clamped);
         }
 
         public async Task WriteDrainCommandAsync(
             double percent,
             CancellationToken cancellationToken = default)
         {
-            var values = ModbusRegisterConverter.EncodePercent(percent);
+            var clamped = ModbusRegisterConverter.ClampPercent(percent);
+            var values = ModbusRegisterConverter.EncodeFloat32(clamped);
             await WriteCheckedAsync(
                     (transport, token) => transport.WriteMultipleRegistersAsync(
                         ModbusRegisterMap.DrainCommandAddress,
@@ -180,6 +196,8 @@ namespace ScadaHmiWaterTank.Modbus
                         token),
                     cancellationToken)
                 .ConfigureAwait(false);
+
+            SetDrainCommand(clamped);
         }
 
         public async Task WriteAlarmThresholdAsync(
@@ -393,6 +411,8 @@ namespace ScadaHmiWaterTank.Modbus
                 TankLevelRateOfChange = ModbusRegisterConverter.DecodeFloat32(inputRegisters.AsSpan(2, 2)),
                 ActualFillOutput = ModbusRegisterConverter.DecodeFloat32(inputRegisters.AsSpan(4, 2)),
                 ActualDrainOutput = ModbusRegisterConverter.DecodeFloat32(inputRegisters.AsSpan(6, 2)),
+                FillCommand = GetFillCommand(),
+                DrainCommand = GetDrainCommand(),
                 AlarmThreshold = GetAlarmThreshold(),
                 MachineState = MapMachineState(inputRegisters[8]),
                 Alarm = new AlarmState
@@ -421,6 +441,38 @@ namespace ScadaHmiWaterTank.Modbus
             lock (_sync)
             {
                 _alarmThreshold = value;
+            }
+        }
+
+        private double GetFillCommand()
+        {
+            lock (_sync)
+            {
+                return _fillCommand;
+            }
+        }
+
+        private void SetFillCommand(double value)
+        {
+            lock (_sync)
+            {
+                _fillCommand = value;
+            }
+        }
+
+        private double GetDrainCommand()
+        {
+            lock (_sync)
+            {
+                return _drainCommand;
+            }
+        }
+
+        private void SetDrainCommand(double value)
+        {
+            lock (_sync)
+            {
+                _drainCommand = value;
             }
         }
 

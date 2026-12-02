@@ -76,4 +76,19 @@ public sealed class TankLogRepositoryTests : IAsyncLifetime
         Assert.Equal(100.0, stored.FillCommand);
         Assert.Equal(0.0, stored.DrainCommand);
     }
+
+    [Fact]
+    public async Task DeleteOlderThanAsync_RemovesOnlyExpiredRows()
+    {
+        var now = new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+        await _repository.InsertAsync(new TankLogEntry(now.AddDays(-8), 10, 0, 0, false, false));
+        await _repository.InsertAsync(new TankLogEntry(now.AddDays(-7), 20, 0, 0, false, false));
+        await _repository.InsertAsync(new TankLogEntry(now.AddDays(-2), 30, 0, 0, false, false));
+
+        var deleted = await _repository.DeleteOlderThanAsync(now.AddDays(-7));
+        var remaining = await _repository.QueryAsync(now.AddDays(-10), now);
+
+        Assert.Equal(1, deleted);
+        Assert.Equal([20.0, 30.0], remaining.Select(row => row.TankLevel));
+    }
 }

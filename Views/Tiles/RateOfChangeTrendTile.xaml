@@ -1,0 +1,37 @@
+<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.RateOfChangeTrendTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Latest" Style="{StaticResource FieldLabelStyle}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding LatestRateText}" Style="{StaticResource SecondaryMetricStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding SampleCountText}"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Typography.NumeralAlignment="Tabular" />
+        </Grid>
+
+        <controls:TrendChart Grid.Row="1"
+                             Points="{Binding Points}"
+                             MinValue="-5"
+                             MaxValue="5"
+                             AutoRangeSymmetric="True"
+                             ShowThresholdLine="False"
+                             ShowZeroReferenceLine="True"
+                             UnitSuffix=" %/s"
+                             ThemeReferenceBrush="{DynamicResource TileSurfaceBrush}"
+                             MinHeight="156"
+                             AutomationProperties.Name="Tank level rate of change history" />
+    </Grid>
+</UserControl>

@@ -99,6 +99,25 @@ namespace ScadaHmiWaterTank.Data
             }
         }
 
+        public async Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await using var connection = new SqliteConnection(_connectionString);
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+                await using var command = connection.CreateCommand();
+                command.CommandText = "DELETE FROM TankLog WHERE Timestamp < $cutoff;";
+                command.Parameters.AddWithValue("$cutoff", ToStorageTimestamp(cutoff));
+
+                return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (SqliteException exception)
+            {
+                throw new DatabaseOperationException("Failed to prune expired tank history rows.", exception);
+            }
+        }
+
         private static string ToStorageTimestamp(DateTimeOffset value)
         {
             return value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
