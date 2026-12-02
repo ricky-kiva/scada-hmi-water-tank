@@ -41,8 +41,6 @@ Windows desktop SCADA/HMI client for monitoring and controlling a water tank ove
 
 ## Prerequisites
 
-## Prerequisites
-
 - **Packaged release:** Windows 10 or 11 (`x64`).
 - **From source:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - **PLC runtime:** [CODESYS V3.5](https://www.codesys.com/)
