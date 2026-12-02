@@ -10,6 +10,11 @@ namespace ScadaHmiWaterTank.ViewModels
 {
     public sealed partial class SettingsViewModel : ObservableObject
     {
+        public const int MinAutoRetrySeconds = 5;
+        public const int MaxAutoRetrySeconds = 3600;
+        public const int MinLoggingSeconds = 10;
+        public const int MaxLoggingSeconds = 60;
+
         private readonly ISettingsService _settingsService;
         private bool _isSyncingNumericText;
 
@@ -36,27 +41,37 @@ namespace ScadaHmiWaterTank.ViewModels
         private string _pollingIntervalText = "250";
 
         [ObservableProperty]
+        private bool _autoRetryEnabled = true;
+
+        [ObservableProperty]
+        private int _autoRetryIntervalSeconds = 120;
+
+        [ObservableProperty]
+        private string _autoRetryIntervalText = "120";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(LoggingIntervalSummary))]
+        private int _loggingIntervalSeconds = 10;
+
+        [ObservableProperty]
         private string _backupExportPath = string.Empty;
 
         [ObservableProperty]
         private string _validationMessage = string.Empty;
 
+        public string LoggingIntervalSummary => $"{LoggingIntervalSeconds} s";
+
         public event EventHandler? Saved;
 
         public void Reload()
         {
-            var settings = _settingsService.Load();
-            RunWithoutSyncRecursion(() =>
-            {
-                ModbusIpAddress = settings.ModbusIpAddress;
-                ModbusPort = settings.ModbusPort;
-                ModbusPortText = settings.ModbusPort.ToString(CultureInfo.InvariantCulture);
-                PollingIntervalMs = settings.PollingIntervalMs;
-                PollingIntervalText = settings.PollingIntervalMs.ToString(CultureInfo.InvariantCulture);
-                BackupExportPath = settings.BackupExportPath;
-            });
+            ApplyModel(_settingsService.Load());
+        }
 
-            ValidationMessage = string.Empty;
+        [RelayCommand]
+        private void Reset()
+        {
+            ApplyModel(new Settings());
         }
 
         partial void OnModbusIpAddressChanged(string value) => ClearValidation();
@@ -73,12 +88,26 @@ namespace ScadaHmiWaterTank.ViewModels
         partial void OnPollingIntervalTextChanged(string value)
             => SyncIntFromText(value, parsed => PollingIntervalMs = parsed);
 
+        partial void OnAutoRetryEnabledChanged(bool value) => ClearValidation();
+
+        partial void OnAutoRetryIntervalSecondsChanged(int value)
+            => SyncTextFromInt(value, text => AutoRetryIntervalText = text);
+
+        partial void OnAutoRetryIntervalTextChanged(string value)
+            => SyncIntFromText(value, parsed => AutoRetryIntervalSeconds = parsed);
+
+        partial void OnLoggingIntervalSecondsChanged(int value) => ClearValidation();
+
         partial void OnBackupExportPathChanged(string value) => ClearValidation();
 
         [RelayCommand]
         private void Save()
         {
-            if (!Validate(out var port, out var pollingIntervalMs, out var normalizedBackupPath))
+            if (!Validate(
+                out var port,
+                out var pollingIntervalMs,
+                out var autoRetryIntervalSeconds,
+                out var normalizedBackupPath))
             {
                 return;
             }
@@ -89,10 +118,32 @@ namespace ScadaHmiWaterTank.ViewModels
                 ModbusIpAddress = ModbusIpAddress.Trim(),
                 ModbusPort = port,
                 PollingIntervalMs = pollingIntervalMs,
+                AutoRetryEnabled = AutoRetryEnabled,
+                AutoRetryIntervalSeconds = autoRetryIntervalSeconds,
+                LoggingIntervalSeconds = LoggingIntervalSeconds,
                 BackupExportPath = normalizedBackupPath
             });
 
             Saved?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ApplyModel(Settings settings)
+        {
+            RunWithoutSyncRecursion(() =>
+            {
+                ModbusIpAddress = settings.ModbusIpAddress;
+                ModbusPort = settings.ModbusPort;
+                ModbusPortText = settings.ModbusPort.ToString(CultureInfo.InvariantCulture);
+                PollingIntervalMs = settings.PollingIntervalMs;
+                PollingIntervalText = settings.PollingIntervalMs.ToString(CultureInfo.InvariantCulture);
+                AutoRetryEnabled = settings.AutoRetryEnabled;
+                AutoRetryIntervalSeconds = settings.AutoRetryIntervalSeconds;
+                AutoRetryIntervalText = settings.AutoRetryIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+                LoggingIntervalSeconds = settings.LoggingIntervalSeconds;
+                BackupExportPath = settings.BackupExportPath;
+            });
+
+            ValidationMessage = string.Empty;
         }
 
         private void RunWithoutSyncRecursion(Action action)
@@ -139,10 +190,15 @@ namespace ScadaHmiWaterTank.ViewModels
             }
         }
 
-        private bool Validate(out int port, out int pollingIntervalMs, out string normalizedBackupPath)
+        private bool Validate(
+            out int port,
+            out int pollingIntervalMs,
+            out int autoRetryIntervalSeconds,
+            out string normalizedBackupPath)
         {
             port = 0;
             pollingIntervalMs = 0;
+            autoRetryIntervalSeconds = 0;
             normalizedBackupPath = string.Empty;
 
             if (!IPAddress.TryParse(ModbusIpAddress?.Trim(), out _))
@@ -162,6 +218,19 @@ namespace ScadaHmiWaterTank.ViewModels
                 || pollingIntervalMs is < 200 or > 500)
             {
                 ValidationMessage = "Polling interval must be a whole number between 200 and 500 ms.";
+                return false;
+            }
+
+            if (!int.TryParse(AutoRetryIntervalText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out autoRetryIntervalSeconds)
+                || autoRetryIntervalSeconds is < MinAutoRetrySeconds or > MaxAutoRetrySeconds)
+            {
+                ValidationMessage = $"Auto-retry interval must be between {MinAutoRetrySeconds} and {MaxAutoRetrySeconds} seconds.";
+                return false;
+            }
+
+            if (LoggingIntervalSeconds is < MinLoggingSeconds or > MaxLoggingSeconds)
+            {
+                ValidationMessage = $"Logging interval must be between {MinLoggingSeconds} and {MaxLoggingSeconds} seconds.";
                 return false;
             }
 

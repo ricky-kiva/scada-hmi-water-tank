@@ -1,6 +1,7 @@
 using ScadaHmiWaterTank.Common;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
+using ScadaHmiWaterTank.Tests.Modbus;
 using ScadaHmiWaterTank.Tests.Services;
 using ScadaHmiWaterTank.ViewModels;
 
@@ -292,10 +293,104 @@ public sealed class MainViewModelTests
         Assert.Equal("Ready", viewModel.StatusText);
     }
 
+    [Fact]
+    public async Task RetryConnectionCommand_WhenDisconnected_RetriesConnection()
+    {
+        var monitoring = new FakeTankMonitoringService
+        {
+            StartException = new InvalidOperationException("offline")
+        };
+        var viewModel = CreateViewModel(monitoring);
+        await viewModel.InitializeAsync();
+        Assert.False(viewModel.IsConnected);
+
+        monitoring.StartException = null;
+        monitoring.ConnectOnStart = true;
+        await viewModel.RetryConnectionCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, monitoring.StartCount);
+        Assert.True(viewModel.IsConnected);
+    }
+
+    [Fact]
+    public async Task RetryConnectionCommand_WhenConnected_DoesNotReconnect()
+    {
+        var monitoring = new FakeTankMonitoringService { ConnectOnStart = true };
+        var viewModel = CreateViewModel(monitoring);
+        await viewModel.InitializeAsync();
+
+        await viewModel.RetryConnectionCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, monitoring.StartCount);
+    }
+
+    [Fact]
+    public void ToggleThemeCommand_TogglesDarkThemeAndPersists()
+    {
+        var themeService = new FakeThemeService();
+        var viewModel = CreateViewModel(themeService: themeService);
+
+        viewModel.ToggleThemeCommand.Execute(null);
+
+        Assert.True(viewModel.IsDarkTheme);
+        Assert.True(_settings.Current.IsDarkTheme);
+        Assert.Equal([true], themeService.AppliedThemes);
+
+        viewModel.ToggleThemeCommand.Execute(null);
+
+        Assert.False(viewModel.IsDarkTheme);
+        Assert.False(_settings.Current.IsDarkTheme);
+        Assert.Equal([true, false], themeService.AppliedThemes);
+    }
+
+    [Fact]
+    public void OpenExternalUrlCommand_AllowsHttpsAndIgnoresUnsafeSchemes()
+    {
+        var opened = new List<string>();
+        var viewModel = CreateViewModel(openExternalUrl: url => opened.Add(url));
+
+        viewModel.OpenExternalUrlCommand.Execute("https://github.com/ricky-kiva");
+        viewModel.OpenExternalUrlCommand.Execute("javascript:alert(1)");
+        viewModel.OpenExternalUrlCommand.Execute("file:///C:/Windows/win.ini");
+
+        Assert.Equal(["https://github.com/ricky-kiva"], opened);
+    }
+
+    [Fact]
+    public async Task AutoRetry_WhenDisconnected_RetriesAfterConfiguredInterval()
+    {
+        _settings.Current = new Settings
+        {
+            AutoRetryEnabled = true,
+            AutoRetryIntervalSeconds = 120
+        };
+        var monitoring = new FakeTankMonitoringService
+        {
+            StartException = new InvalidOperationException("offline")
+        };
+        var clock = new FakeTimeProvider();
+        var viewModel = CreateViewModel(monitoring, timeProvider: clock);
+        await viewModel.InitializeAsync();
+        Assert.Equal(1, monitoring.StartCount);
+
+        monitoring.StartException = null;
+        monitoring.ConnectOnStart = true;
+
+        // Trigger the configured 120s auto-retry tick deterministically via FakeTimeProvider
+        await viewModel.WaitForAutoRetryTickForTestAsync(() => clock.Advance(TimeSpan.FromSeconds(120)));
+
+        Assert.True(viewModel.IsConnected);
+        Assert.Equal(2, monitoring.StartCount);
+        await viewModel.ShutdownAsync();
+    }
+
     private MainViewModel CreateViewModel(
         FakeTankMonitoringService? monitoring = null,
         FakeDataLoggingService? logging = null,
-        FakeDatabaseInitializer? database = null)
+        FakeDatabaseInitializer? database = null,
+        FakeThemeService? themeService = null,
+        Action<string>? openExternalUrl = null,
+        TimeProvider? timeProvider = null)
     {
         var tiles = new BentoTileViewModel[]
         {
@@ -313,10 +408,29 @@ public sealed class MainViewModelTests
             tiles,
             monitoring ?? new FakeTankMonitoringService(),
             logging ?? new FakeDataLoggingService(),
-            database ?? new FakeDatabaseInitializer());
+            database ?? new FakeDatabaseInitializer(),
+            themeService ?? new FakeThemeService(),
+            openExternalUrl ?? (_ => { }),
+            timeProvider ?? TimeProvider.System);
     }
 
     private sealed class FakeTile(string id, int span) : BentoTileViewModel(id, id, span);
+}
+
+internal sealed class FakeThemeService : IThemeService
+{
+    public List<bool> AppliedThemes { get; } = [];
+
+    public bool IsDarkTheme { get; private set; }
+
+    public event EventHandler<bool>? ThemeChanged;
+
+    public void ApplyTheme(bool isDark)
+    {
+        IsDarkTheme = isDark;
+        AppliedThemes.Add(isDark);
+        ThemeChanged?.Invoke(this, isDark);
+    }
 }
 
 internal sealed class ImmediateUiDispatcher : IUiDispatcher

@@ -110,6 +110,27 @@ public sealed class TankMonitoringServiceTests
         Assert.True(modbus.Disposed);
         Assert.False(service.IsConnected);
     }
+
+    [Fact]
+    public async Task StartAsync_AfterMidSessionDisconnect_CreatesFreshClientAndReconnects()
+    {
+        var first = new FakeModbusCommunicationService();
+        var second = new FakeModbusCommunicationService();
+        var clients = new Queue<FakeModbusCommunicationService>([first, second]);
+        var provider = new ModbusConnectionProvider();
+        var service = new TankMonitoringService(_settings, _ => clients.Dequeue(), provider);
+
+        await service.StartAsync();
+        first.RaiseConnection(false);
+        Assert.False(service.IsConnected);
+
+        await service.StartAsync();
+
+        Assert.True(first.Disposed);
+        Assert.True(second.ConnectCalled);
+        Assert.True(service.IsConnected);
+        Assert.Same(second, provider.Current);
+    }
 }
 
 public sealed class MachineControlServiceTests

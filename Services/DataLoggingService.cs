@@ -5,14 +5,18 @@ using ScadaHmiWaterTank.Models;
 namespace ScadaHmiWaterTank.Services
 {
     /// <summary>
-    /// Writes one six-field snapshot row every ten seconds on a background loop.
+    /// Writes one six-field snapshot row at the configured interval (10-60 seconds) on a background loop.
     /// Skips writes while the PLC connection is down.
     /// </summary>
     public sealed class DataLoggingService : IDataLoggingService, IAsyncDisposable
     {
+        public const int MinIntervalSeconds = 10;
+        public const int MaxIntervalSeconds = 60;
+
         private readonly ITankMonitoringService _monitoringService;
         private readonly ITankLogRepository _repository;
-        private readonly TimeSpan _interval;
+        private readonly ISettingsService? _settingsService;
+        private readonly TimeSpan? _fixedInterval;
         private readonly TimeProvider _timeProvider;
         private readonly object _gate = new();
 
@@ -22,9 +26,17 @@ namespace ScadaHmiWaterTank.Services
 
         public DataLoggingService(
             ITankMonitoringService monitoringService,
-            ITankLogRepository repository)
-            : this(monitoringService, repository, TimeSpan.FromSeconds(10), TimeProvider.System)
+            ITankLogRepository repository,
+            ISettingsService settingsService)
         {
+            ArgumentNullException.ThrowIfNull(monitoringService);
+            ArgumentNullException.ThrowIfNull(repository);
+            ArgumentNullException.ThrowIfNull(settingsService);
+
+            _monitoringService = monitoringService;
+            _repository = repository;
+            _settingsService = settingsService;
+            _timeProvider = TimeProvider.System;
         }
 
         internal DataLoggingService(
@@ -38,7 +50,7 @@ namespace ScadaHmiWaterTank.Services
 
             _monitoringService = monitoringService;
             _repository = repository;
-            _interval = interval;
+            _fixedInterval = interval;
             _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
@@ -57,6 +69,13 @@ namespace ScadaHmiWaterTank.Services
 
         public event EventHandler? LoggingSucceeded;
 
+        internal static TimeSpan ResolveInterval(ISettingsService settingsService)
+        {
+            ArgumentNullException.ThrowIfNull(settingsService);
+            var seconds = Math.Clamp(settingsService.Current.LoggingIntervalSeconds, MinIntervalSeconds, MaxIntervalSeconds);
+            return TimeSpan.FromSeconds(seconds);
+        }
+
         public Task StartAsync(CancellationToken cancellationToken = default)
         {
             lock (_gate)
@@ -66,10 +85,11 @@ namespace ScadaHmiWaterTank.Services
                     return Task.CompletedTask;
                 }
 
+                var interval = _fixedInterval ?? ResolveInterval(_settingsService!);
                 _cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 _isRunning = true;
                 var token = _cancellation.Token;
-                _loopTask = Task.Run(() => RunAsync(token), CancellationToken.None);
+                _loopTask = Task.Run(() => RunAsync(interval, token), CancellationToken.None);
             }
 
             return Task.CompletedTask;
@@ -110,9 +130,9 @@ namespace ScadaHmiWaterTank.Services
             await StopAsync().ConfigureAwait(false);
         }
 
-        private async Task RunAsync(CancellationToken cancellationToken)
+        private async Task RunAsync(TimeSpan interval, CancellationToken cancellationToken)
         {
-            using var timer = new PeriodicTimer(_interval, _timeProvider);
+            using var timer = new PeriodicTimer(interval, _timeProvider);
             try
             {
                 while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))

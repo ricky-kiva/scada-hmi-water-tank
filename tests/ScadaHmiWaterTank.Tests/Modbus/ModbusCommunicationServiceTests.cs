@@ -728,6 +728,7 @@ internal sealed class FakeTimeProvider : TimeProvider
 {
     private long _timestamp;
     private DateTimeOffset _utcNow = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+    private readonly List<FakeTimer> _timers = [];
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
@@ -741,9 +742,104 @@ internal sealed class FakeTimeProvider : TimeProvider
         return _utcNow;
     }
 
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new FakeTimer(this, callback, state, dueTime, period);
+        lock (_timers)
+        {
+            _timers.Add(timer);
+        }
+
+        return timer;
+    }
+
     public void Advance(TimeSpan delta)
     {
         _timestamp += delta.Ticks;
         _utcNow += delta;
+
+        List<FakeTimer> snapshot;
+        lock (_timers)
+        {
+            snapshot = _timers.ToList();
+        }
+
+        foreach (var timer in snapshot)
+        {
+            timer.OnAdvance(_timestamp);
+        }
+    }
+
+    private void RemoveTimer(FakeTimer timer)
+    {
+        lock (_timers)
+        {
+            _timers.Remove(timer);
+        }
+    }
+
+    private sealed class FakeTimer : ITimer
+    {
+        private readonly FakeTimeProvider _owner;
+        private readonly TimerCallback _callback;
+        private readonly object? _state;
+        private long _nextTick;
+        private TimeSpan _period;
+        private bool _disposed;
+
+        public FakeTimer(
+            FakeTimeProvider owner,
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
+        {
+            _owner = owner;
+            _callback = callback;
+            _state = state;
+            _period = period;
+            _nextTick = dueTime == Timeout.InfiniteTimeSpan
+                ? long.MaxValue
+                : owner._timestamp + dueTime.Ticks;
+        }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            _period = period;
+            _nextTick = dueTime == Timeout.InfiniteTimeSpan
+                ? long.MaxValue
+                : _owner._timestamp + dueTime.Ticks;
+            return true;
+        }
+
+        public void OnAdvance(long currentTimestamp)
+        {
+            if (_disposed || currentTimestamp < _nextTick)
+            {
+                return;
+            }
+
+            _nextTick = _period == Timeout.InfiniteTimeSpan || _period <= TimeSpan.Zero
+                ? long.MaxValue
+                : currentTimestamp + _period.Ticks;
+            _callback(_state);
+        }
+
+        public void Dispose()
+        {
+            _disposed = true;
+            _owner.RemoveTimer(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }

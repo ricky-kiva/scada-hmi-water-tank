@@ -16,7 +16,16 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly ITankMonitoringService _monitoringService;
         private readonly IDataLoggingService _loggingService;
         private readonly IDatabaseInitializer _databaseInitializer;
+        private readonly IThemeService _themeService;
+        private readonly Action<string> _openExternalUrl;
+        private readonly TimeProvider _timeProvider;
+        private readonly object _retryGate = new();
+
+        private CancellationTokenSource? _autoRetryCancellation;
+        private Task? _autoRetryTask;
+        private TaskCompletionSource? _autoRetryTickSignal;
         private bool _databaseReady;
+        private bool _isRetryingConnection;
         private bool _disposed;
 
         public MainViewModel(
@@ -25,7 +34,10 @@ namespace ScadaHmiWaterTank.ViewModels
             IEnumerable<BentoTileViewModel> tiles,
             ITankMonitoringService monitoringService,
             IDataLoggingService loggingService,
-            IDatabaseInitializer databaseInitializer)
+            IDatabaseInitializer databaseInitializer,
+            IThemeService themeService,
+            Action<string> openExternalUrl,
+            TimeProvider? timeProvider = null)
         {
             ArgumentNullException.ThrowIfNull(settingsService);
             ArgumentNullException.ThrowIfNull(dispatcher);
@@ -33,6 +45,8 @@ namespace ScadaHmiWaterTank.ViewModels
             ArgumentNullException.ThrowIfNull(monitoringService);
             ArgumentNullException.ThrowIfNull(loggingService);
             ArgumentNullException.ThrowIfNull(databaseInitializer);
+            ArgumentNullException.ThrowIfNull(themeService);
+            ArgumentNullException.ThrowIfNull(openExternalUrl);
 
             _settingsService = settingsService;
             _dispatcher = dispatcher;
@@ -40,6 +54,10 @@ namespace ScadaHmiWaterTank.ViewModels
             _monitoringService = monitoringService;
             _loggingService = loggingService;
             _databaseInitializer = databaseInitializer;
+            _themeService = themeService;
+            _openExternalUrl = openExternalUrl;
+            _timeProvider = timeProvider ?? TimeProvider.System;
+
             _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
             _loggingService.LoggingFailed += OnLoggingFailed;
             _loggingService.LoggingSucceeded += OnLoggingSucceeded;
@@ -69,6 +87,12 @@ namespace ScadaHmiWaterTank.ViewModels
         [ObservableProperty]
         private string _endpointSummary = "127.0.0.1:502 (250 ms)";
 
+        [ObservableProperty]
+        private string _loggingSummary = "Logging 10s";
+
+        [ObservableProperty]
+        private bool _isDarkTheme;
+
         public event EventHandler? SettingsRequested;
 
         public async Task InitializeAsync()
@@ -77,7 +101,9 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() =>
             {
                 ApplyLayout(settings.BentoLayout);
-                UpdateEndpointSummary(settings);
+                UpdateSettingSummaries(settings);
+                IsDarkTheme = settings.IsDarkTheme;
+                _themeService.ApplyTheme(settings.IsDarkTheme);
             });
 
             var databaseError = await EnsureDatabaseInitializedAsync().ConfigureAwait(false);
@@ -105,10 +131,13 @@ namespace ScadaHmiWaterTank.ViewModels
                     StatusText = $"Database unavailable: {databaseError}. {StatusText}";
                 });
             }
+
+            EnsureAutoRetryState();
         }
 
         public async Task ApplySettingsAsync()
         {
+            await StopAutoRetryAsync().ConfigureAwait(false);
             await _loggingService.StopAsync().ConfigureAwait(false);
             await _monitoringService.StopAsync().ConfigureAwait(false);
             _dispatcher.Invoke(() => IsLoggingActive = false);
@@ -117,7 +146,7 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() =>
             {
                 ApplyLayout(settings.BentoLayout);
-                UpdateEndpointSummary(settings);
+                UpdateSettingSummaries(settings);
             });
 
             var databaseError = await EnsureDatabaseInitializedAsync().ConfigureAwait(false);
@@ -136,10 +165,13 @@ namespace ScadaHmiWaterTank.ViewModels
                     StatusText = $"Database unavailable: {databaseError}. {StatusText}";
                 });
             }
+
+            EnsureAutoRetryState();
         }
 
         public async Task ShutdownAsync()
         {
+            await StopAutoRetryAsync().ConfigureAwait(false);
             await _loggingService.StopAsync().ConfigureAwait(false);
             await _monitoringService.StopAsync().ConfigureAwait(false);
             _dispatcher.Invoke(() => IsLoggingActive = false);
@@ -231,6 +263,26 @@ namespace ScadaHmiWaterTank.ViewModels
             _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
             _loggingService.LoggingFailed -= OnLoggingFailed;
             _loggingService.LoggingSucceeded -= OnLoggingSucceeded;
+
+            lock (_retryGate)
+            {
+                _autoRetryCancellation?.Cancel();
+                _autoRetryCancellation?.Dispose();
+                _autoRetryCancellation = null;
+                _autoRetryTask = null;
+            }
+        }
+
+        internal async Task WaitForAutoRetryTickForTestAsync(Action advanceClock)
+        {
+            var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_retryGate)
+            {
+                _autoRetryTickSignal = signal;
+            }
+
+            advanceClock();
+            await signal.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         }
 
         [RelayCommand]
@@ -240,21 +292,183 @@ namespace ScadaHmiWaterTank.ViewModels
         }
 
         [RelayCommand]
-        private void MoveTileLeft(BentoTileViewModel? tile)
+        private async Task RetryConnectionAsync()
         {
-            if (tile is not null)
+            if (_monitoringService.IsConnected || IsConnected)
             {
-                MoveTileByOffset(tile.Id, -1);
+                return;
             }
+
+            await TryReconnectCoreAsync().ConfigureAwait(false);
         }
 
         [RelayCommand]
-        private void MoveTileRight(BentoTileViewModel? tile)
+        private void ToggleTheme()
         {
-            if (tile is not null)
+            var nextDark = !IsDarkTheme;
+            IsDarkTheme = nextDark;
+            _themeService.ApplyTheme(nextDark);
+
+            var current = _settingsService.Current;
+            _settingsService.Save(current with { IsDarkTheme = nextDark });
+        }
+
+        [RelayCommand]
+        private void OpenExternalUrl(string? url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
             {
-                MoveTileByOffset(tile.Id, 1);
+                return;
             }
+
+            _openExternalUrl(uri.AbsoluteUri);
+        }
+
+        private async Task TryReconnectCoreAsync()
+        {
+            lock (_retryGate)
+            {
+                if (_isRetryingConnection)
+                {
+                    return;
+                }
+
+                _isRetryingConnection = true;
+            }
+
+            try
+            {
+                _dispatcher.Invoke(() =>
+                {
+                    HasStatusAlert = true;
+                    StatusText = "Reconnecting to PLC...";
+                });
+
+                await StartMonitoringAsync().ConfigureAwait(false);
+                if (_monitoringService.IsConnected && _databaseReady && !_loggingService.IsRunning)
+                {
+                    await StartLoggingAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                lock (_retryGate)
+                {
+                    _isRetryingConnection = false;
+                }
+
+                EnsureAutoRetryState();
+            }
+        }
+
+        private void EnsureAutoRetryState()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var settings = _settingsService.Current;
+            var shouldRun = !_monitoringService.IsConnected
+                && settings.AutoRetryEnabled
+                && settings.AutoRetryIntervalSeconds > 0;
+
+            if (!shouldRun)
+            {
+                lock (_retryGate)
+                {
+                    _autoRetryCancellation?.Cancel();
+                    _autoRetryCancellation = null;
+                    _autoRetryTask = null;
+                }
+
+                return;
+            }
+
+            var interval = TimeSpan.FromSeconds(
+                Math.Clamp(
+                    settings.AutoRetryIntervalSeconds,
+                    SettingsViewModel.MinAutoRetrySeconds,
+                    SettingsViewModel.MaxAutoRetrySeconds));
+
+            lock (_retryGate)
+            {
+                if (_autoRetryTask is { IsCompleted: false })
+                {
+                    return;
+                }
+
+                _autoRetryCancellation?.Dispose();
+                var cancellation = new CancellationTokenSource();
+                _autoRetryCancellation = cancellation;
+                _autoRetryTask = Task.Run(() => RunAutoRetryLoopAsync(interval, cancellation.Token));
+            }
+        }
+
+        private async Task RunAutoRetryLoopAsync(TimeSpan interval, CancellationToken cancellationToken)
+        {
+            using var timer = new PeriodicTimer(interval, _timeProvider);
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    if (!_monitoringService.IsConnected)
+                    {
+                        await TryReconnectCoreAsync().ConfigureAwait(false);
+                    }
+
+                    SignalAutoRetryTick();
+
+                    if (_monitoringService.IsConnected)
+                    {
+                        break;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        private void SignalAutoRetryTick()
+        {
+            TaskCompletionSource? signal;
+            lock (_retryGate)
+            {
+                signal = _autoRetryTickSignal;
+                _autoRetryTickSignal = null;
+            }
+
+            signal?.TrySetResult();
+        }
+
+        private async Task StopAutoRetryAsync()
+        {
+            CancellationTokenSource? cancellation;
+            Task? retryTask;
+
+            lock (_retryGate)
+            {
+                cancellation = _autoRetryCancellation;
+                retryTask = _autoRetryTask;
+                _autoRetryCancellation = null;
+                _autoRetryTask = null;
+            }
+
+            cancellation?.Cancel();
+            if (retryTask is not null)
+            {
+                try
+                {
+                    await retryTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
+
+            cancellation?.Dispose();
         }
 
         private int IndexOf(string id)
@@ -270,9 +484,10 @@ namespace ScadaHmiWaterTank.ViewModels
             return -1;
         }
 
-        private void UpdateEndpointSummary(Settings settings)
+        private void UpdateSettingSummaries(Settings settings)
         {
             EndpointSummary = $"{settings.ModbusIpAddress}:{settings.ModbusPort} ({settings.PollingIntervalMs} ms)";
+            LoggingSummary = $"Logging {Math.Clamp(settings.LoggingIntervalSeconds, DataLoggingService.MinIntervalSeconds, DataLoggingService.MaxIntervalSeconds)}s";
         }
 
         private void SaveLayout()
@@ -353,6 +568,8 @@ namespace ScadaHmiWaterTank.ViewModels
                 HasStatusAlert = !connected;
                 StatusText = connected ? "PLC connected." : "PLC disconnected.";
             });
+
+            EnsureAutoRetryState();
         }
 
         private void OnLoggingFailed(object? sender, DataLoggingException exception)

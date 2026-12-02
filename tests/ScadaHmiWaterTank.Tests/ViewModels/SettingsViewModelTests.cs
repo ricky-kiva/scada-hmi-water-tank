@@ -190,4 +190,90 @@ public sealed class SettingsViewModelTests
         Assert.Equal(0, _settings.SaveCount);
         Assert.NotEmpty(viewModel.ValidationMessage);
     }
+
+    [Fact]
+    public void Constructor_LoadsAutoRetryAndLoggingDefaults()
+    {
+        var viewModel = new SettingsViewModel(_settings);
+
+        Assert.True(viewModel.AutoRetryEnabled);
+        Assert.Equal(120, viewModel.AutoRetryIntervalSeconds);
+        Assert.Equal(10, viewModel.LoggingIntervalSeconds);
+    }
+
+    [Fact]
+    public void Save_PersistsAutoRetryAndLoggingIntervals()
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = "502",
+            PollingIntervalText = "250",
+            BackupExportPath = @"D:\Exports",
+            AutoRetryEnabled = false,
+            AutoRetryIntervalText = "45",
+            LoggingIntervalSeconds = 30
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(1, _settings.SaveCount);
+        Assert.False(_settings.Current.AutoRetryEnabled);
+        Assert.Equal(45, _settings.Current.AutoRetryIntervalSeconds);
+        Assert.Equal(30, _settings.Current.LoggingIntervalSeconds);
+    }
+
+    [Theory]
+    [InlineData("4", 10)]
+    [InlineData("3601", 10)]
+    [InlineData("abc", 10)]
+    [InlineData("120", 9)]
+    [InlineData("120", 61)]
+    public void Save_InvalidAutoRetryOrLoggingInterval_DoesNotPersist(string retryText, int loggingSeconds)
+    {
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "127.0.0.1",
+            ModbusPortText = "502",
+            PollingIntervalText = "250",
+            BackupExportPath = @"D:\Exports",
+            AutoRetryEnabled = true,
+            AutoRetryIntervalText = retryText,
+            LoggingIntervalSeconds = loggingSeconds
+        };
+
+        viewModel.SaveCommand.Execute(null);
+
+        Assert.Equal(0, _settings.SaveCount);
+        Assert.NotEmpty(viewModel.ValidationMessage);
+    }
+
+    [Fact]
+    public void ResetCommand_RestoresContractDefaultsWithoutSaving()
+    {
+        var defaults = new Settings();
+        var viewModel = new SettingsViewModel(_settings)
+        {
+            ModbusIpAddress = "10.0.0.9",
+            ModbusPortText = "1502",
+            PollingIntervalText = "400",
+            BackupExportPath = @"D:\Custom",
+            AutoRetryEnabled = false,
+            AutoRetryIntervalText = "30",
+            LoggingIntervalSeconds = 45,
+            ValidationMessage = "stale"
+        };
+
+        viewModel.ResetCommand.Execute(null);
+
+        Assert.Equal(defaults.ModbusIpAddress, viewModel.ModbusIpAddress);
+        Assert.Equal(defaults.ModbusPort, viewModel.ModbusPort);
+        Assert.Equal(defaults.PollingIntervalMs, viewModel.PollingIntervalMs);
+        Assert.Equal(defaults.BackupExportPath, viewModel.BackupExportPath);
+        Assert.True(viewModel.AutoRetryEnabled);
+        Assert.Equal(120, viewModel.AutoRetryIntervalSeconds);
+        Assert.Equal(10, viewModel.LoggingIntervalSeconds);
+        Assert.Empty(viewModel.ValidationMessage);
+        Assert.Equal(0, _settings.SaveCount);
+    }
 }

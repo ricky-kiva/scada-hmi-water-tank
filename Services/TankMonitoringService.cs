@@ -47,7 +47,13 @@ namespace ScadaHmiWaterTank.Services
             {
                 if (_modbus is not null)
                 {
-                    return;
+                    if (_modbus.IsConnected && IsConnected)
+                    {
+                        return;
+                    }
+
+                    await CleanupClientAsync(_modbus).ConfigureAwait(false);
+                    _modbus = null;
                 }
 
                 var options = ModbusConnectionOptions.FromSettings(_settingsService.Load());
@@ -93,21 +99,7 @@ namespace ScadaHmiWaterTank.Services
                 }
 
                 _modbus = null;
-                modbus.SnapshotReceived -= OnSnapshotReceived;
-                modbus.ConnectionStateChanged -= OnConnectionStateChanged;
-
-                try
-                {
-                    await modbus.StopPollingAsync().ConfigureAwait(false);
-                    await modbus.DisconnectAsync().ConfigureAwait(false);
-                }
-                finally
-                {
-                    await modbus.DisposeAsync().ConfigureAwait(false);
-                    _connectionProvider.Current = null;
-                    Volatile.Write(ref _isConnected, false);
-                    ConnectionStateChanged?.Invoke(this, false);
-                }
+                await CleanupClientAsync(modbus).ConfigureAwait(false);
             }
             finally
             {
@@ -119,6 +111,25 @@ namespace ScadaHmiWaterTank.Services
         {
             await StopAsync().ConfigureAwait(false);
             _gate.Dispose();
+        }
+
+        private async Task CleanupClientAsync(IModbusCommunicationService modbus)
+        {
+            modbus.SnapshotReceived -= OnSnapshotReceived;
+            modbus.ConnectionStateChanged -= OnConnectionStateChanged;
+
+            try
+            {
+                await modbus.StopPollingAsync().ConfigureAwait(false);
+                await modbus.DisconnectAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await modbus.DisposeAsync().ConfigureAwait(false);
+                _connectionProvider.Current = null;
+                Volatile.Write(ref _isConnected, false);
+                ConnectionStateChanged?.Invoke(this, false);
+            }
         }
 
         private void OnSnapshotReceived(object? sender, TankSnapshot snapshot)

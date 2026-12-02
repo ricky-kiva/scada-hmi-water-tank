@@ -2,6 +2,7 @@ using ScadaHmiWaterTank.Common;
 using ScadaHmiWaterTank.Data;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
+using ScadaHmiWaterTank.Tests.ViewModels;
 
 namespace ScadaHmiWaterTank.Tests.Services;
 
@@ -132,6 +133,23 @@ public sealed class DataLoggingServiceTests
         await service.StopAsync();
 
         Assert.NotEmpty(repository.Rows);
+    }
+
+    [Fact]
+    public void ResolveInterval_ClampsConfiguredLoggingInterval()
+    {
+        var settings = new FakeSettingsService
+        {
+            Current = new Settings { LoggingIntervalSeconds = 45 }
+        };
+
+        Assert.Equal(TimeSpan.FromSeconds(45), DataLoggingService.ResolveInterval(settings));
+
+        settings.Current = new Settings { LoggingIntervalSeconds = 5 };
+        Assert.Equal(TimeSpan.FromSeconds(10), DataLoggingService.ResolveInterval(settings));
+
+        settings.Current = new Settings { LoggingIntervalSeconds = 120 };
+        Assert.Equal(TimeSpan.FromSeconds(60), DataLoggingService.ResolveInterval(settings));
     }
 }
 

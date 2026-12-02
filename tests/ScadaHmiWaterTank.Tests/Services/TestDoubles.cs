@@ -131,6 +131,8 @@ internal sealed class FakeTankMonitoringService : ITankMonitoringService
 
     public Exception? StartException { get; set; }
 
+    public bool ConnectOnStart { get; set; }
+
     public event EventHandler<TankSnapshot>? SnapshotUpdated;
 
     public event EventHandler<bool>? ConnectionStateChanged;
@@ -141,6 +143,12 @@ internal sealed class FakeTankMonitoringService : ITankMonitoringService
         if (StartException is not null)
         {
             throw StartException;
+        }
+
+        if (ConnectOnStart)
+        {
+            IsConnected = true;
+            ConnectionStateChanged?.Invoke(this, true);
         }
 
         return Task.CompletedTask;
