@@ -13,6 +13,14 @@ public sealed class MainViewModelTests
     private readonly ImmediateUiDispatcher _dispatcher = new();
 
     [Fact]
+    public void Title_ReturnsExpectedApplicationTitle()
+    {
+        var viewModel = CreateViewModel();
+
+        Assert.Equal("Simple SCADA HMI Water Tank", viewModel.Title);
+    }
+
+    [Fact]
     public async Task InitializeAsync_WithoutSavedLayout_UsesDefaultTileOrder()
     {
         var viewModel = CreateViewModel();

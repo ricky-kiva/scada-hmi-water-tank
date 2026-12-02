@@ -71,7 +71,7 @@ namespace ScadaHmiWaterTank.ViewModels
             }
         }
 
-        public string Title => "Simple Tank Level Monitoring & Control System";
+        public string Title => "Simple SCADA HMI Water Tank";
 
         public ObservableCollection<BentoTileViewModel> Tiles { get; } = [];
 
