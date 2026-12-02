@@ -8,7 +8,7 @@ namespace ScadaHmiWaterTank.Data
     /// <summary>
     /// Creates and migrates the local SQLite schema. Initialization is idempotent.
     /// </summary>
-    public sealed class DatabaseInitializer
+    public sealed class DatabaseInitializer : IDatabaseInitializer
     {
         public const int CurrentSchemaVersion = 1;
 

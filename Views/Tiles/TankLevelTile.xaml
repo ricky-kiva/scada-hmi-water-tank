@@ -1,0 +1,31 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.TankLevelTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls">
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid Width="148" Height="196">
+            <controls:TankGauge Level="{Binding TankLevel}"
+                                AlarmThreshold="{Binding AlarmThreshold}"
+                                IsAlarmActive="{Binding IsAlarmActive}"
+                                ThemeReferenceBrush="{DynamicResource TileSurfaceBrush}"
+                                Width="148"
+                                Height="196"
+                                AutomationProperties.Name="{Binding LevelText}" />
+
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource TileSurfaceBrush}"
+                    BorderBrush="{DynamicResource TileBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,4"
+                    Opacity="0.94">
+                <TextBlock Text="{Binding LevelText}"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           Typography.NumeralAlignment="Tabular" />
+            </Border>
+        </Grid>
+    </Viewbox>
+</UserControl>

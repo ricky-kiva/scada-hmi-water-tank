@@ -1,0 +1,28 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:ScadaHmiWaterTank.ViewModels"
+                    xmlns:tiles="clr-namespace:ScadaHmiWaterTank.Views.Tiles">
+    <DataTemplate DataType="{x:Type vm:TankLevelViewModel}">
+        <tiles:TankLevelTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:MachineControlViewModel}">
+        <tiles:MachineControlTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:FillDrainViewModel}">
+        <tiles:FillDrainTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:AlarmStatusViewModel}">
+        <tiles:AlarmStatusTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:TrendViewModel}">
+        <tiles:TrendTile />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RateOfChangeTrendViewModel}">
+        <tiles:RateOfChangeTrendTile />
+    </DataTemplate>
+</ResourceDictionary>

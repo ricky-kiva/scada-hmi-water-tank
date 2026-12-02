@@ -11,6 +11,9 @@ skills-lock.json
 *.socket.facts.json
 .socket-*.json
 
+# Reqnroll generated code-behind
+*.feature.cs
+
 # User-specific files
 *.rsuser
 *.suo

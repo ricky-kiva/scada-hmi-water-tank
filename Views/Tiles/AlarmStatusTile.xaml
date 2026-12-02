@@ -1,0 +1,165 @@
+﻿<UserControl x:Class="ScadaHmiWaterTank.Views.Tiles.AlarmStatusTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top-View Industrial Alarm Lamp (~1.2x scaled) -->
+        <Viewbox Grid.Row="0"
+                 Stretch="Uniform"
+                 StretchDirection="DownOnly"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center">
+            <Grid Width="164"
+                  Height="164"
+                  AutomationProperties.Name="{Binding LampText}">
+                <!-- Slow Pulse Halo Ring (active during alarm) -->
+                <Ellipse x:Name="PulseHalo"
+                         Fill="{DynamicResource StatusCriticalBrush}"
+                         Opacity="0">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="PulseStoryboard">
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 From="0.18"
+                                                                 To="0.52"
+                                                                 Duration="0:0:1.1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="PulseStoryboard" />
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+
+                <!-- Lamp Outer Housing Ring -->
+                <Ellipse Margin="12"
+                         StrokeThickness="3.5"
+                         Stroke="{DynamicResource LampIdleBorderBrush}"
+                         Fill="{DynamicResource TileSubtleSurfaceBrush}" />
+
+                <!-- Top-View Fresnel Lens Dome -->
+                <Ellipse x:Name="LampLens" Margin="21" StrokeThickness="2">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource LampIdleFillBrush}" />
+                            <Setter Property="Stroke" Value="{DynamicResource LampIdleBorderBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                    <Setter Property="Fill">
+                                        <Setter.Value>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#FF6B5B" Offset="0.0" />
+                                                <GradientStop Color="#D92D20" Offset="0.68" />
+                                                <GradientStop Color="#9A1B12" Offset="1.0" />
+                                            </RadialGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="Stroke" Value="#F97066" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+
+                <!-- Inner Lens Specular Ring -->
+                <Ellipse Margin="30"
+                         StrokeThickness="1"
+                         Stroke="#33FFFFFF"
+                         IsHitTestVisible="False" />
+
+                <!-- Centered Lamp Status Text -->
+                <TextBlock Text="{Binding LampText}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Margin="28,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </Viewbox>
+
+        <!-- Alarm Threshold Slider + Editable Percentage -->
+        <Border Grid.Row="1" Style="{StaticResource RecessedPanelStyle}" Padding="10,6" Margin="0,6,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="Limit"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+
+                <Slider x:Name="ThresholdSlider"
+                        Grid.Column="1"
+                        Minimum="0"
+                        Maximum="100"
+                        SmallChange="1"
+                        LargeChange="5"
+                        IsMoveToPointEnabled="True"
+                        Value="{Binding AlarmThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        AutomationProperties.Name="Alarm threshold"
+                        VerticalAlignment="Center" />
+
+                <TextBox Grid.Column="2"
+                         Style="{StaticResource NumericInputTextBoxStyle}"
+                         controls:NumericInputHelper.IsPercentRestricted="True"
+                         Text="{Binding ThresholdInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Width="54"
+                         Margin="8,0,0,0"
+                         FontSize="14"
+                         FontWeight="SemiBold"
+                         TextAlignment="Right"
+                         Typography.NumeralAlignment="Tabular"
+                         GotKeyboardFocus="OnThresholdInputGotFocus"
+                         LostKeyboardFocus="OnThresholdInputLostFocus"
+                         KeyDown="OnThresholdInputKeyDown"
+                         AutomationProperties.Name="Alarm threshold percentage input" />
+
+                <TextBlock Grid.Column="3"
+                           Text="%"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="3,0,0,0" />
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   Style="{StaticResource CollapsibleErrorTextStyle}"
+                   Margin="0,6,0,0" />
+    </Grid>
+</UserControl>
