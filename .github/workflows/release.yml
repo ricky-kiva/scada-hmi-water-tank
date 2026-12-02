@@ -1,0 +1,239 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      TIMESTAMP_URL: http://timestamp.digicert.com
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Require signing secrets
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_PFX_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:SIGNING_PFX_PASSWORD)) {
+              throw 'Signing secrets are missing. Refusing to build an unsigned release.'
+          }
+          Write-Host 'Signing secrets are present.'
+
+      - name: Trust the signing certificate on this runner
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          # The supplied certificate may be self-signed, so signtool verify /pa needs its
+          # public part in the ephemeral runner's trusted root. Only the public
+          # certificate is installed; the PFX and password never leave this step.
+          $pfxPath = Join-Path $env:RUNNER_TEMP ("release-trust-{0}.pfx" -f [guid]::NewGuid().ToString('N'))
+          $cerPath = Join-Path $env:RUNNER_TEMP ("release-trust-{0}.cer" -f [guid]::NewGuid().ToString('N'))
+          try {
+              $bytes = [Convert]::FromBase64String(($env:SIGNING_PFX_BASE64 -replace '\s', ''))
+              [IO.File]::WriteAllBytes($pfxPath, $bytes)
+
+              $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+                  $pfxPath,
+                  $env:SIGNING_PFX_PASSWORD,
+                  [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+              try {
+                  $publicBytes = $certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert)
+                  [IO.File]::WriteAllBytes($cerPath, $publicBytes)
+                  Write-Host "Trusting certificate: $($certificate.Subject) (expires $($certificate.NotAfter.ToString('u')))"
+              }
+              finally {
+                  $certificate.Dispose()
+              }
+
+              Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
+          }
+          finally {
+              foreach ($path in @($pfxPath, $cerPath)) {
+                  if (Test-Path -LiteralPath $path) {
+                      Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+                  }
+              }
+          }
+
+      - name: Validate tag against project version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(?<version>(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?)$') {
+              throw "Tag '$tag' is not a release tag of the form v<major>.<minor>.<patch>[-<prerelease>]."
+          }
+
+          $tagVersion = $Matches['version']
+          $coreVersion = ($tagVersion -split '-', 2)[0]
+
+          [xml]$project = Get-Content -LiteralPath 'ScadaHmiWaterTank.csproj'
+          $projectVersion = @($project.Project.PropertyGroup | Where-Object { $_.Version } | ForEach-Object { [string]$_.Version } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($projectVersion) -or $coreVersion -ne $projectVersion) {
+              throw "Tag version $tagVersion does not match project version $projectVersion."
+          }
+
+          "Tag `$tag` validated: version `$tagVersion`, project version `$projectVersion`." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore ScadaHmiWaterTank.slnx
+
+      - name: Build (Release, warnings as errors)
+        run: dotnet build ScadaHmiWaterTank.slnx -c Release --no-restore -warnaserror
+
+      - name: Unit tests
+        run: >
+          dotnet test tests/ScadaHmiWaterTank.Tests/ScadaHmiWaterTank.Tests.csproj
+          -c Release --no-build --no-restore
+          --filter "FullyQualifiedName!~ScadaHmiWaterTank.Tests.Features"
+          --logger "trx;LogFileName=unit.trx"
+          --results-directory artifacts/test-results
+          --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
+
+      - name: BDD tests
+        run: >
+          dotnet test tests/ScadaHmiWaterTank.Tests/ScadaHmiWaterTank.Tests.csproj
+          -c Release --no-build --no-restore
+          --filter "FullyQualifiedName~ScadaHmiWaterTank.Tests.Features"
+          --logger "trx;LogFileName=bdd.trx"
+          --results-directory artifacts/test-results
+          --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Package and sign
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          ./build/package.ps1 -Sign -Version $tagVersion -TimestampUrl $env:TIMESTAMP_URL
+
+      - name: Prepare release notes
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^v', ''
+          $coreVersion = ($version -split '-', 2)[0]
+          $notesPath = "docs/release-notes/$tag.md"
+
+          if (-not (Test-Path -LiteralPath $notesPath)) {
+              $fallbackPath = "docs/release-notes/v$coreVersion.md"
+              if ($tag -match '-' -and (Test-Path -LiteralPath $fallbackPath)) {
+                  $notesPath = $fallbackPath
+              }
+              else {
+                  throw "Release notes not found: $notesPath"
+              }
+          }
+
+          $installation = @(
+              '',
+              '## Installation',
+              '',
+              "- Download ``ScadaHmiWaterTank-$version-setup.exe`` and run it. The installer is per-user and needs no administrator rights.",
+              "- Or download ``ScadaHmiWaterTank-$version-portable-win-x64.zip`` and extract it anywhere.",
+              "- Verify downloads against ``SHA256SUMS.txt``:",
+              '',
+              '  ```powershell',
+              "  Get-FileHash .\ScadaHmiWaterTank-$version-setup.exe -Algorithm SHA256",
+              '  ```',
+              '',
+              'Windows may show an unknown-publisher warning until SmartScreen reputation is established for this certificate.',
+              ''
+          )
+
+          $prefix = if ($tag -match '-' -and $notesPath -ne "docs/release-notes/$tag.md") {
+              @("> **Pre-release:** Verification build for ``$tag`` based on ``v$coreVersion`` release notes.", '')
+          }
+          else {
+              @()
+          }
+
+          $notes = $prefix + @(Get-Content -LiteralPath $notesPath) + $installation
+          $notes | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'release-notes.md') -Encoding utf8
+
+      - name: Record checksums and signatures
+        shell: pwsh
+        run: |
+          Get-Content -LiteralPath 'artifacts/SHA256SUMS.txt' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+          $setup = Get-ChildItem -LiteralPath 'artifacts' -Filter 'ScadaHmiWaterTank-*-setup.exe' | Select-Object -First 1
+          $version = $setup.BaseName -replace '^ScadaHmiWaterTank-', '' -replace '-setup$', ''
+          $appExe = Join-Path 'artifacts' "ScadaHmiWaterTank-$version-win-x64\ScadaHmiWaterTank.exe"
+
+          Get-AuthenticodeSignature -LiteralPath $appExe |
+              Select-Object Status, @{ n = 'Publisher'; e = { $_.SignerCertificate.Subject } }, @{ n = 'Timestamped'; e = { $null -ne $_.TimeStamperCertificate } } |
+              Format-List | Out-String | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Get-AuthenticodeSignature -LiteralPath $setup.FullName |
+              Select-Object Status, @{ n = 'Publisher'; e = { $_.SignerCertificate.Subject } }, @{ n = 'Timestamped'; e = { $null -ne $_.TimeStamperCertificate } } |
+              Format-List | Out-String | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload signed artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-release-assets
+          path: |
+            artifacts/ScadaHmiWaterTank-*-setup.exe
+            artifacts/ScadaHmiWaterTank-*-portable-win-x64.zip
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $arguments = @(
+              'release', 'create', $env:TAG_NAME,
+              '--verify-tag',
+              '--title', $env:TAG_NAME,
+              '--notes-file', (Join-Path $env:RUNNER_TEMP 'release-notes.md')
+          )
+          if ($env:TAG_NAME -match '-') {
+              $arguments += '--prerelease'
+          }
+
+          $assets = Get-ChildItem -LiteralPath 'artifacts' -File |
+              Where-Object { $_.Name -match '^(ScadaHmiWaterTank-.*-(setup\.exe|portable-win-x64\.zip)|SHA256SUMS\.txt)$' }
+          $arguments += @($assets | ForEach-Object { $_.FullName })
+
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) {
+              throw "gh release create failed with exit code $LASTEXITCODE"
+          }
