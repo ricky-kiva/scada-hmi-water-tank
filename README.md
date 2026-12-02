@@ -1,17 +1,20 @@
 <p align="center">
-  <img src="docs/assets/readme-logo-1-1-c.png" alt="Simple SCADA &amp; HMI Water Tank" width="420">
+  <img src="docs/assets/readme-logo-1-1-c.png" alt="Simple SCADA &amp; HMI Water Tank" width="192">
 </p>
 
 <h1 align="center">Simple SCADA &amp; HMI Water Tank</h1>
 
 <p align="center">
   <a href="https://github.com/ricky-kiva/scada-hmi-water-tank/actions/workflows/ci.yml"><img src="https://github.com/ricky-kiva/scada-hmi-water-tank/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&amp;logoColor=white" alt=".NET 10"></a>
-  <a href="https://github.com/ricky-kiva/plc-water-tank"><img src="https://img.shields.io/badge/CODESYS-V3.5-0066B2" alt="CODESYS V3.5"></a>
-  <a href="https://github.com/malgaroshy-maker/factoryforge"><img src="https://img.shields.io/badge/FactoryForge-1.1.1-2E7D32" alt="FactoryForge 1.1.1"></a>
+  <a href="https://learn.microsoft.com/en-us/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-14-68217A?logo=csharp&amp;logoColor=white" alt="C# 14"></a>
+  <a href="https://dotnet.microsoft.com/en-us/download/dotnet/10.0"><img src="https://img.shields.io/badge/10.0-512BD4?logo=dotnet&amp;logoColor=white" alt=".NET 10"></a>
+  <a href="https://github.com/ricky-kiva/plc-water-tank"><img src="https://img.shields.io/badge/CODESYS-V3.5-800000" alt="CODESYS V3.5"></a>
+  <a href="https://github.com/malgaroshy-maker/factoryforge"><img src="https://img.shields.io/badge/FactoryForge-1.1.1-003366" alt="FactoryForge 1.1.1"></a>
 </p>
 
-Windows desktop SCADA/HMI client for monitoring and controlling a water tank over Modbus TCP. Paired with the CODESYS V3.5 PLC project in [`ricky-kiva/plc-water-tank`](https://github.com/ricky-kiva/plc-water-tank) and [FactoryForge](https://github.com/malgaroshy-maker/factoryforge) 3D simulation via [`PLC_SCADA_Integration_Contract.md`](docs/contract/PLC_SCADA_Integration_Contract.md).
+Windows desktop SCADA/HMI client for monitoring and controlling a water tank over Modbus TCP. 
+
+> The CODESYS PLC project & simulation file are available in [ricky-kiva/plc-water-tank](https://github.com/ricky-kiva/plc-water-tank).
 
 ## Features
 
@@ -38,9 +41,12 @@ Windows desktop SCADA/HMI client for monitoring and controlling a water tank ove
 
 ## Prerequisites
 
-- **Packaged release:** Windows 10 or 11 (`x64`) — no .NET runtime install needed.
-- **From source:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-- **Live simulation (optional):** [CODESYS V3.5](https://www.codesys.com/) (`CODESYS Control Win V3`) and [FactoryForge 1.1.1](https://github.com/malgaroshy-maker/factoryforge).
+## Prerequisites
+
+- **Packaged release:** Windows 10 or 11 (`x64`).
+- **From source:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- **PLC runtime:** [CODESYS V3.5](https://www.codesys.com/)
+- **3D simulation:** [FactoryForge v1.1.1](https://github.com/malgaroshy-maker/factoryforge)
 
 ## Installation
 
@@ -106,11 +112,6 @@ Local standalone `win-x64` package build (output in `artifacts/`):
 | Settings | `%LOCALAPPDATA%\ScadaHmiWaterTank\settings.json` |
 | SQLite history DB | `%LOCALAPPDATA%\ScadaHmiWaterTank\tank-history.db` |
 | Database backups | `%USERPROFILE%\Downloads` |
-
-## Release & Rollback
-
-- **CI / Release:** `.github/workflows/ci.yml` runs build, unit/BDD tests, and portable packaging; pushing a `v*` tag matching `<Version>` triggers `.github/workflows/release.yml` to build, test, sign, and publish installer + portable assets to GitHub Releases.
-- **Rollback:** Delete or demote the release (`gh release delete vX.Y.Z --yes`) and tag (`git push origin :refs/tags/vX.Y.Z`), roll operators back to the previous release, and tag a patched version.
 
 ## Attribution
 
