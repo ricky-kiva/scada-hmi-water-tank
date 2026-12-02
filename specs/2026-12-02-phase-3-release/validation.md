@@ -4,40 +4,40 @@ Phase 3 is mergeable and ready to ship only when every gate below passes.
 
 ## Quality Review Gates (`AGENTS.md` Section 9)
 
-- [ ] `code-review-and-quality` completed and all required findings resolved.
-- [ ] User explicitly confirmed or declined each follow-up gate (`code-simplification`, `performance-optimization`, `security-and-hardening`).
-- [ ] Any approved simplification, performance, or security improvements implemented and tested without regressions.
-- [ ] Package vulnerability check (`dotnet list package --vulnerable` / `socket`) shows zero unmitigated high/critical findings.
-- [ ] Zero secrets, credentials, or unintended build artifacts in git diff or history.
+- [x] `code-review-and-quality` completed and required findings resolved (Group 1 PR `#18`, Modbus/UI fix PR `#20`, Group 2 PR `#22`).
+- [x] User authorized sequential execution of follow-up gates (`code-simplification`, `performance-optimization`, `security-and-hardening`) for Phase 3 Task Groups 1–2.
+- [x] Approved simplification, performance, and security improvements implemented and verified without regressions.
+- [x] Package vulnerability scan (`dotnet list package --vulnerable --include-transitive`) reports zero vulnerable packages for `ScadaHmiWaterTank` and `ScadaHmiWaterTank.Tests`.
+- [x] Zero secrets, credentials, `.env`/certificate files, or unintended build artifacts in tracked repository files.
 
 ## Build, Tests & Standalone Executable
 
-- [ ] `dotnet build --no-restore` completes with `0 Warning(s)` and `0 Error(s)`.
-- [ ] `dotnet test --no-restore --no-build` passes 100% of `xUnit` unit tests and `Reqnroll` BDD scenarios with zero skipped/disabled tests.
-- [ ] `dotnet publish ScadaHmiWaterTank.csproj -c Release -r win-x64 --self-contained true` produces a standalone `ScadaHmiWaterTank.exe`.
-- [ ] Standalone `ScadaHmiWaterTank.exe` copied to an isolated temp folder launches cleanly, displays the embedded icon, opens `SettingsDialog`, initializes SQLite without error, and exits cleanly (`ExitCode == 0`).
+- [x] `dotnet build ScadaHmiWaterTank.slnx -c Release --no-restore -warnaserror` completes with `0 Warning(s)` and `0 Error(s)`.
+- [x] `dotnet test tests/ScadaHmiWaterTank.Tests/ScadaHmiWaterTank.Tests.csproj -c Release --no-build --no-restore` passes 100% (`244`: `234` xUnit + `10` Reqnroll BDD) with `0` failed and `0` skipped.
+- [x] `dotnet publish ScadaHmiWaterTank.csproj -c Release -r win-x64 --self-contained true` and `./build/package.ps1` produce standalone single-file `ScadaHmiWaterTank.exe`, portable ZIP, and per-user Inno Setup installer.
+- [x] Standalone `ScadaHmiWaterTank.exe` copied to isolated `%TEMP%` folder launches cleanly (`ProductVersion=1.0.0`, embedded `32x32` icon), opens `Settings`, initializes SQLite DB, and exits with code `0`.
 
 ## CI/CD & Documentation
 
-- [ ] `.github/workflows/ci-release.yml` runs on `windows-latest` and succeeds on the PR (`restore`, `build`, `test`, standalone `publish` artifact verification).
-- [ ] Release job attaches the packaged standalone Windows `.exe` (and SHA-256 checksum) on `v*` tag push.
-- [ ] `README.md` concisely documents build, test, standalone launch, and PLC integration boundary.
+- [x] `.github/workflows/ci.yml` runs on `windows-latest` and succeeds on PR `#22` (`46923607501`) and PR `#16` (`46927291357`).
+- [x] `.github/workflows/release.yml` verified end-to-end via prerelease `v1.0.0-rc.2` (`46923265986`): Inno Setup installer, Authenticode signing (`CN=Rickyslash`, RFC 3161 timestamp), `SHA256SUMS.txt`, and GitHub Release creation (RC release/tag deleted after verification).
+- [x] `README.md` and `docs/release-notes/v1.0.0.md` document build, test, standalone launch, PLC boundary, release, and rollback steps.
 
-## Launch Readiness (`AGENTS.md` Section 10)
+## Launch Readiness (`AGENTS.md` Section 10 — Windows WPF Desktop Target)
 
-- [ ] Tailored `shipping-and-launch` checklist prepared and presented to the user.
-- [ ] Rollback procedure defined (delete/yank release tag and re-publish previous stable version).
+- [x] Tailored `shipping-and-launch` checklist completed for Windows `win-x64` standalone + Inno Setup distribution.
+- [x] Rollback procedure documented (`README.md`: yank release/tag, direct operators to prior stable release, patch forward).
 - [ ] Clear **Go/No-Go recommendation** reviewed and approved by the user before tagging/releasing.
 
 ## Scope Guard
 
-- [ ] No new HMI features or contract deviations added.
-- [ ] No PLC/CODESYS or FactoryForge simulation code added.
-- [ ] No new runtime NuGet dependencies introduced.
+- [x] No unrequested HMI feature additions or contract deviations (`docs/contract/PLC_SCADA_Integration_Contract.md`).
+- [x] No PLC/CODESYS or FactoryForge simulation code added.
+- [x] No new runtime NuGet dependencies introduced.
 
 ## Merge & Release Procedure
 
-- [ ] PR links Issue `#15` and summarizes Phase 3 deliverables and verification results.
-- [ ] Human reviews and approves PR and Go/No-Go recommendation.
+- [x] PR `#16` links Issue `#15` and tracks Phase 3 deliverables and CI verification.
+- [ ] Human reviews and approves Task Group 3 PR, PR `#16`, and the **Go/No-Go** recommendation.
 - [ ] Branch `feature/15-phase-3-release` merged to `main` and deleted.
-- [ ] Issue `#15` closed after merge; annotated release tag (e.g., `v1.0.0`) pushed after explicit Go approval.
+- [ ] Issue `#15` closed after merge; annotated `v1.0.0` release tag pushed only after explicit Go approval.
