@@ -402,14 +402,15 @@ namespace ScadaHmiWaterTank.ViewModels
 
                 _autoRetryCancellation?.Dispose();
                 var cancellation = new CancellationTokenSource();
+                var timer = new PeriodicTimer(interval, _timeProvider);
                 _autoRetryCancellation = cancellation;
-                _autoRetryTask = Task.Run(() => RunAutoRetryLoopAsync(interval, cancellation.Token));
+                _autoRetryTask = Task.Run(() => RunAutoRetryLoopAsync(timer, cancellation.Token));
             }
         }
 
-        private async Task RunAutoRetryLoopAsync(TimeSpan interval, CancellationToken cancellationToken)
+        private async Task RunAutoRetryLoopAsync(PeriodicTimer timer, CancellationToken cancellationToken)
         {
-            using var timer = new PeriodicTimer(interval, _timeProvider);
+            using (timer)
             try
             {
                 while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))

@@ -18,7 +18,8 @@ namespace ScadaHmiWaterTank.ViewModels
 
             var cleaned = raw.Replace("%", string.Empty, StringComparison.Ordinal).Trim();
             if (!double.TryParse(cleaned, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed)
-                && !double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                && !double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
+                && !double.TryParse(cleaned.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
             {
                 return false;
             }

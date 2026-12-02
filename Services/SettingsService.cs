@@ -22,6 +22,8 @@ namespace ScadaHmiWaterTank.Services
         };
 
         private readonly string _settingsFilePath;
+        private readonly object _sync = new();
+        private Settings _current = new();
 
         public SettingsService(string? settingsFilePath = null)
         {
@@ -30,31 +32,50 @@ namespace ScadaHmiWaterTank.Services
                 : settingsFilePath;
         }
 
-        public Settings Current { get; private set; } = new();
+        public Settings Current
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _current;
+                }
+            }
+            private set
+            {
+                lock (_sync)
+                {
+                    _current = value;
+                }
+            }
+        }
 
         public Settings Load()
         {
-            if (!File.Exists(_settingsFilePath))
+            lock (_sync)
             {
-                Current = new Settings();
-                return Current;
-            }
+                if (!File.Exists(_settingsFilePath))
+                {
+                    _current = new Settings();
+                    return _current;
+                }
 
-            try
-            {
-                var json = File.ReadAllText(_settingsFilePath);
-                Current = Normalize(JsonSerializer.Deserialize<Settings>(json, JsonOptions));
-            }
-            catch (JsonException)
-            {
-                Current = new Settings();
-            }
-            catch (IOException)
-            {
-                Current = new Settings();
-            }
+                try
+                {
+                    var json = File.ReadAllText(_settingsFilePath);
+                    _current = Normalize(JsonSerializer.Deserialize<Settings>(json, JsonOptions));
+                }
+                catch (JsonException)
+                {
+                    _current = new Settings();
+                }
+                catch (IOException)
+                {
+                    _current = new Settings();
+                }
 
-            return Current;
+                return _current;
+            }
         }
 
         private static Settings Normalize(Settings? settings)
@@ -91,17 +112,20 @@ namespace ScadaHmiWaterTank.Services
         {
             ArgumentNullException.ThrowIfNull(settings);
 
-            var directory = Path.GetDirectoryName(_settingsFilePath);
-            if (!string.IsNullOrEmpty(directory))
+            lock (_sync)
             {
-                Directory.CreateDirectory(directory);
+                var directory = Path.GetDirectoryName(_settingsFilePath);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                var tempFilePath = _settingsFilePath + ".tmp";
+                File.WriteAllText(tempFilePath, JsonSerializer.Serialize(settings, JsonOptions));
+                File.Move(tempFilePath, _settingsFilePath, overwrite: true);
+
+                _current = settings;
             }
-
-            var tempFilePath = _settingsFilePath + ".tmp";
-            File.WriteAllText(tempFilePath, JsonSerializer.Serialize(settings, JsonOptions));
-            File.Move(tempFilePath, _settingsFilePath, overwrite: true);
-
-            Current = settings;
         }
     }
 }
