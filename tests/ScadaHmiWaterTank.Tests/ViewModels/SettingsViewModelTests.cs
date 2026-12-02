@@ -1,4 +1,6 @@
+using ScadaHmiWaterTank.Common;
 using ScadaHmiWaterTank.Models;
+using ScadaHmiWaterTank.Services;
 using ScadaHmiWaterTank.ViewModels;
 
 namespace ScadaHmiWaterTank.Tests.ViewModels;
@@ -324,5 +326,119 @@ public sealed class SettingsViewModelTests
         viewModel.OpenPlcRepositoryCommand.Execute(null);
 
         Assert.Equal(["https://github.com/ricky-kiva/plc-water-tank"], opened);
+    }
+
+    [Fact]
+    public async Task ExportBackupCommand_WithValidPath_CallsServiceAndShowsSuccessFeedback()
+    {
+        var backupService = new FakeDatabaseBackupService
+        {
+            NextResultPath = @"D:\Exports\tank-history-backup-20261202-183000.db"
+        };
+        var viewModel = new SettingsViewModel(_settings, backupService, _ => { })
+        {
+            BackupExportPath = @"D:\Exports"
+        };
+
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal([@"D:\Exports"], backupService.RequestedFolders);
+        Assert.True(viewModel.HasBackupSuccess);
+        Assert.False(viewModel.HasBackupError);
+        Assert.Contains("tank-history-backup-20261202-183000.db", viewModel.BackupStatusMessage);
+    }
+
+    [Fact]
+    public async Task ExportBackupCommand_WhenServiceThrowsBackupOperationException_ShowsFailureFeedback()
+    {
+        var backupService = new FakeDatabaseBackupService
+        {
+            Failure = new BackupOperationException("Disk is full.")
+        };
+        var viewModel = new SettingsViewModel(_settings, backupService, _ => { })
+        {
+            BackupExportPath = @"D:\Exports"
+        };
+
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.HasBackupSuccess);
+        Assert.True(viewModel.HasBackupError);
+        Assert.Equal("Disk is full.", viewModel.BackupStatusMessage);
+
+        backupService.Failure = null;
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.HasBackupSuccess);
+        Assert.False(viewModel.HasBackupError);
+        Assert.Contains("backup.db", viewModel.BackupStatusMessage);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative/folder")]
+    public async Task ExportBackupCommand_WithInvalidPath_ShowsErrorWithoutCallingService(string invalidPath)
+    {
+        var backupService = new FakeDatabaseBackupService();
+        var viewModel = new SettingsViewModel(_settings, backupService, _ => { })
+        {
+            BackupExportPath = invalidPath
+        };
+
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+
+        Assert.Empty(backupService.RequestedFolders);
+        Assert.False(viewModel.HasBackupSuccess);
+        Assert.True(viewModel.HasBackupError);
+        Assert.NotEmpty(viewModel.BackupStatusMessage);
+    }
+
+    [Fact]
+    public async Task BackupStatusMessage_ClearsOnPathChangeAndReset()
+    {
+        var backupService = new FakeDatabaseBackupService
+        {
+            NextResultPath = @"D:\Exports\backup.db"
+        };
+        var viewModel = new SettingsViewModel(_settings, backupService, _ => { })
+        {
+            BackupExportPath = @"D:\Exports"
+        };
+
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+        Assert.True(viewModel.HasBackupSuccess);
+
+        viewModel.BackupExportPath = @"D:\OtherExports";
+        Assert.False(viewModel.HasBackupSuccess);
+        Assert.False(viewModel.HasBackupError);
+        Assert.Empty(viewModel.BackupStatusMessage);
+
+        await viewModel.ExportBackupCommand.ExecuteAsync(null);
+        Assert.True(viewModel.HasBackupSuccess);
+
+        viewModel.ResetCommand.Execute(null);
+        Assert.False(viewModel.HasBackupSuccess);
+        Assert.False(viewModel.HasBackupError);
+        Assert.Empty(viewModel.BackupStatusMessage);
+    }
+
+    private sealed class FakeDatabaseBackupService : IDatabaseBackupService
+    {
+        public List<string> RequestedFolders { get; } = [];
+
+        public string NextResultPath { get; set; } = @"D:\Exports\backup.db";
+
+        public Exception? Failure { get; set; }
+
+        public Task<string> CreateBackupAsync(string destinationFolder, CancellationToken cancellationToken = default)
+        {
+            RequestedFolders.Add(destinationFolder);
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
+
+            return Task.FromResult(NextResultPath);
+        }
     }
 }
