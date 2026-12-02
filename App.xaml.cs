@@ -26,14 +26,26 @@ namespace ScadaHmiWaterTank
 
         protected override void OnExit(ExitEventArgs e)
         {
-            if (_serviceProvider is not null)
+            if (_serviceProvider is { } serviceProvider)
             {
+                _serviceProvider = null;
                 try
                 {
-                    _serviceProvider.GetService<MainViewModel>()?
-                        .ShutdownAsync()
-                        .GetAwaiter()
-                        .GetResult();
+                    Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var mainViewModel = serviceProvider.GetService<MainViewModel>();
+                            if (mainViewModel is not null)
+                            {
+                                await mainViewModel.ShutdownAsync().ConfigureAwait(false);
+                            }
+                        }
+                        finally
+                        {
+                            await serviceProvider.DisposeAsync().ConfigureAwait(false);
+                        }
+                    }).Wait(TimeSpan.FromSeconds(5));
                 }
                 catch (Exception exception)
                 {
@@ -41,7 +53,6 @@ namespace ScadaHmiWaterTank
                 }
             }
 
-            _serviceProvider?.Dispose();
             base.OnExit(e);
         }
     }

@@ -15,6 +15,11 @@ namespace ScadaHmiWaterTank.Services
                 return;
             }
 
+            if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
             dispatcher.Invoke(action);
         }
     }

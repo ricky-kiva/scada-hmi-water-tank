@@ -169,6 +169,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="8" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBox Grid.Column="0"
                              Text="{Binding BackupExportPath, UpdateSourceTrigger=PropertyChanged}"
@@ -178,7 +180,47 @@
                             Click="OnBrowseBackupFolderClick"
                             Style="{StaticResource SubtleActionButtonStyle}"
                             AutomationProperties.Name="Browse backup export folder" />
+                    <Button Grid.Column="4"
+                            Content="Export backup"
+                            Command="{Binding ExportBackupCommand}"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            MinWidth="112"
+                            AutomationProperties.Name="Export database backup now" />
                 </Grid>
+
+                <Border Margin="0,8,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource SuccessBannerStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasBackupSuccess}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding BackupStatusMessage}"
+                               FontSize="12"
+                               Foreground="{DynamicResource StatusSuccessBrush}"
+                               TextWrapping="Wrap"
+                               AutomationProperties.Name="Backup export success status" />
+                </Border>
+
+                <Border Margin="0,8,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource CriticalBannerStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasBackupError}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding BackupStatusMessage}"
+                               Style="{StaticResource ErrorTextStyle}"
+                               AutomationProperties.Name="Backup export error status" />
+                </Border>
             </StackPanel>
         </Border>
 

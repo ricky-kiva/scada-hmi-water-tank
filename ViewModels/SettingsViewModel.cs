@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ScadaHmiWaterTank.Common;
 using ScadaHmiWaterTank.Models;
 using ScadaHmiWaterTank.Services;
 
@@ -19,20 +20,29 @@ namespace ScadaHmiWaterTank.ViewModels
         public const string PlcRepositoryUrl = "https://github.com/ricky-kiva/plc-water-tank";
 
         private readonly ISettingsService _settingsService;
+        private readonly IDatabaseBackupService? _backupService;
         private readonly Action<string> _openExternalUrl;
         private bool _isSyncingNumericText;
 
         public SettingsViewModel(ISettingsService settingsService)
-            : this(settingsService, _ => { })
+            : this(settingsService, backupService: null, openExternalUrl: null)
         {
         }
 
         public SettingsViewModel(ISettingsService settingsService, Action<string> openExternalUrl)
+            : this(settingsService, backupService: null, openExternalUrl: openExternalUrl ?? throw new ArgumentNullException(nameof(openExternalUrl)))
+        {
+        }
+
+        public SettingsViewModel(
+            ISettingsService settingsService,
+            IDatabaseBackupService? backupService,
+            Action<string>? openExternalUrl = null)
         {
             ArgumentNullException.ThrowIfNull(settingsService);
-            ArgumentNullException.ThrowIfNull(openExternalUrl);
             _settingsService = settingsService;
-            _openExternalUrl = openExternalUrl;
+            _backupService = backupService;
+            _openExternalUrl = openExternalUrl ?? (_ => { });
             Reload();
         }
 
@@ -77,7 +87,22 @@ namespace ScadaHmiWaterTank.ViewModels
         private string _backupExportPath = string.Empty;
 
         [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(ExportBackupCommand))]
+        private bool _isExportingBackup;
+
+        [ObservableProperty]
+        private string _backupStatusMessage = string.Empty;
+
+        [ObservableProperty]
+        private bool _hasBackupSuccess;
+
+        [ObservableProperty]
+        private bool _hasBackupError;
+
+        [ObservableProperty]
         private string _validationMessage = string.Empty;
+
+        public bool CanExportBackup => !IsExportingBackup;
 
         public string LoggingIntervalSummary => $"{LoggingIntervalSeconds} s";
 
@@ -132,7 +157,48 @@ namespace ScadaHmiWaterTank.ViewModels
 
         partial void OnDisableAutoLogDeletionChanged(bool value) => ClearValidation();
 
-        partial void OnBackupExportPathChanged(string value) => ClearValidation();
+        partial void OnBackupExportPathChanged(string value)
+        {
+            ClearValidation();
+            ClearBackupStatus();
+        }
+
+        [RelayCommand(CanExecute = nameof(CanExportBackup))]
+        private async Task ExportBackupAsync()
+        {
+            ClearBackupStatus();
+
+            if (!TryValidateBackupExportPath(BackupExportPath, out var normalizedFolder, out var errorMessage))
+            {
+                HasBackupError = true;
+                BackupStatusMessage = errorMessage;
+                return;
+            }
+
+            if (_backupService is null)
+            {
+                HasBackupError = true;
+                BackupStatusMessage = "Database backup service is unavailable.";
+                return;
+            }
+
+            IsExportingBackup = true;
+            try
+            {
+                var exportedPath = await _backupService.CreateBackupAsync(normalizedFolder);
+                HasBackupSuccess = true;
+                BackupStatusMessage = $"Backup exported to {exportedPath}";
+            }
+            catch (Exception exception)
+            {
+                HasBackupError = true;
+                BackupStatusMessage = exception.Message;
+            }
+            finally
+            {
+                IsExportingBackup = false;
+            }
+        }
 
         [RelayCommand]
         private void Save()
@@ -184,6 +250,7 @@ namespace ScadaHmiWaterTank.ViewModels
             });
 
             ValidationMessage = string.Empty;
+            ClearBackupStatus();
         }
 
         private void RunWithoutSyncRecursion(Action action)
@@ -227,6 +294,16 @@ namespace ScadaHmiWaterTank.ViewModels
             if (!string.IsNullOrEmpty(ValidationMessage))
             {
                 ValidationMessage = string.Empty;
+            }
+        }
+
+        private void ClearBackupStatus()
+        {
+            HasBackupSuccess = false;
+            HasBackupError = false;
+            if (!string.IsNullOrEmpty(BackupStatusMessage))
+            {
+                BackupStatusMessage = string.Empty;
             }
         }
 
@@ -284,31 +361,47 @@ namespace ScadaHmiWaterTank.ViewModels
                 return false;
             }
 
-            var candidatePath = BackupExportPath?.Trim() ?? string.Empty;
+            if (!TryValidateBackupExportPath(BackupExportPath, out normalizedBackupPath, out var backupPathError))
+            {
+                ValidationMessage = backupPathError;
+                return false;
+            }
+
+            ValidationMessage = string.Empty;
+            return true;
+        }
+
+        private static bool TryValidateBackupExportPath(
+            string? rawPath,
+            out string normalizedBackupPath,
+            out string errorMessage)
+        {
+            normalizedBackupPath = string.Empty;
+            errorMessage = string.Empty;
+
+            var candidatePath = rawPath?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(candidatePath))
             {
-                ValidationMessage = "Choose a backup export folder.";
+                errorMessage = "Choose a backup export folder.";
                 return false;
             }
 
             if (candidatePath.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(candidatePath))
             {
-                ValidationMessage = "Enter a valid, fully qualified backup folder path.";
+                errorMessage = "Enter a valid, fully qualified backup folder path.";
                 return false;
             }
 
             try
             {
                 normalizedBackupPath = Path.GetFullPath(candidatePath);
+                return true;
             }
             catch (Exception)
             {
-                ValidationMessage = "Enter a valid, fully qualified backup folder path.";
+                errorMessage = "Enter a valid, fully qualified backup folder path.";
                 return false;
             }
-
-            ValidationMessage = string.Empty;
-            return true;
         }
     }
 }
