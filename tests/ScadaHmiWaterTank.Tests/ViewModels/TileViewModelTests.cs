@@ -119,9 +119,19 @@ public sealed class FillDrainViewModelTests
         viewModel.FillCommand = 10;
         viewModel.FillCommand = 20;
         viewModel.FillCommand = 30;
-        await Task.Delay(150);
+        await WaitUntilAsync(() => control.FillCommands.Count > 0);
+        await Task.Delay(30);
 
         Assert.Equal([30.0], control.FillCommands);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+        }
     }
 
     [Fact]
@@ -198,7 +208,7 @@ public sealed class FillDrainViewModelTests
             TimeSpan.FromMilliseconds(20));
 
         viewModel.FillCommand = 50;
-        await Task.Delay(100);
+        await WaitUntilAsync(() => !string.IsNullOrEmpty(viewModel.ErrorMessage));
 
         Assert.Equal("write failed", viewModel.ErrorMessage);
     }
