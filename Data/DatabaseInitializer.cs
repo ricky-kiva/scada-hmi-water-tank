@@ -39,6 +39,11 @@ namespace ScadaHmiWaterTank.Data
                 await using var connection = new SqliteConnection(_connectionString);
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
+                await ExecuteNonTransactionPragmaAsync(connection, "PRAGMA journal_mode = WAL;", cancellationToken)
+                    .ConfigureAwait(false);
+                await ExecuteNonTransactionPragmaAsync(connection, "PRAGMA synchronous = NORMAL;", cancellationToken)
+                    .ConfigureAwait(false);
+
                 using var transaction = connection.BeginTransaction();
 
                 await ExecuteAsync(
@@ -132,6 +137,16 @@ namespace ScadaHmiWaterTank.Data
         {
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task ExecuteNonTransactionPragmaAsync(
+            SqliteConnection connection,
+            string sql,
+            CancellationToken cancellationToken)
+        {
+            await using var command = connection.CreateCommand();
             command.CommandText = sql;
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
