@@ -11,7 +11,8 @@
     <SolidColorBrush x:Key="TextTertiaryBrush" Color="#8C99AD" />
 
     <SolidColorBrush x:Key="TelemetryAccentBrush" Color="#0067C0" />
-    <SolidColorBrush x:Key="TelemetryAccentHoverBrush" Color="#72C4FF" />
+    <SolidColorBrush x:Key="TelemetryAccentHoverBrush" Color="#005099" />
+    <SolidColorBrush x:Key="TelemetryAccentPressedBrush" Color="#003D75" />
     <SolidColorBrush x:Key="TelemetryAccentSoftBrush" Color="#EBF4FD" />
     <SolidColorBrush x:Key="TelemetryAccentBorderBrush" Color="#B6D6F5" />
 

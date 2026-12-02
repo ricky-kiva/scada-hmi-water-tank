@@ -9,6 +9,8 @@ namespace ScadaHmiWaterTank.Services
 
         event EventHandler<bool>? ThemeChanged;
 
+        bool IsSystemDarkTheme();
+
         void ApplyTheme(bool isDark);
     }
 }

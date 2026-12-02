@@ -102,8 +102,9 @@ namespace ScadaHmiWaterTank.ViewModels
             {
                 ApplyLayout(settings.BentoLayout);
                 UpdateSettingSummaries(settings);
-                IsDarkTheme = settings.IsDarkTheme;
-                _themeService.ApplyTheme(settings.IsDarkTheme);
+                var effectiveDark = settings.IsDarkTheme ?? _themeService.IsSystemDarkTheme();
+                IsDarkTheme = effectiveDark;
+                _themeService.ApplyTheme(effectiveDark);
             });
 
             var databaseError = await EnsureDatabaseInitializedAsync().ConfigureAwait(false);

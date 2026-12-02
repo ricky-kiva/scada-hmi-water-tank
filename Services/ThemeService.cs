@@ -1,9 +1,11 @@
 using System.Windows;
+using Microsoft.Win32;
 
 namespace ScadaHmiWaterTank.Services
 {
     public sealed class ThemeService : IThemeService
     {
+        private const string PersonalizeSubKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         private const string FluentLightUri = "pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Light.xaml";
         private const string FluentDarkUri = "pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml";
         private const string ColorsLightUri = "Themes/Colors.Light.xaml";
@@ -12,6 +14,19 @@ namespace ScadaHmiWaterTank.Services
         public bool IsDarkTheme { get; private set; }
 
         public event EventHandler<bool>? ThemeChanged;
+
+        public bool IsSystemDarkTheme()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(PersonalizeSubKey);
+                return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
 
         public void ApplyTheme(bool isDark)
         {

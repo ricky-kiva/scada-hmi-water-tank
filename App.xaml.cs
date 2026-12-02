@@ -17,6 +17,10 @@ namespace ScadaHmiWaterTank
             services.AddApplicationServices();
             _serviceProvider = services.BuildServiceProvider();
 
+            var settings = _serviceProvider.GetRequiredService<ISettingsService>().Load();
+            var themeService = _serviceProvider.GetRequiredService<IThemeService>();
+            themeService.ApplyTheme(settings.IsDarkTheme ?? themeService.IsSystemDarkTheme());
+
             _serviceProvider.GetRequiredService<MainWindow>().Show();
         }
 

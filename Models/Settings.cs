@@ -27,7 +27,7 @@ namespace ScadaHmiWaterTank.Models
 
         public bool DisableAutoLogDeletion { get; init; }
 
-        public bool IsDarkTheme { get; init; }
+        public bool? IsDarkTheme { get; init; }
 
         public string BackupExportPath { get; init; } = GetDefaultBackupExportPath();
 

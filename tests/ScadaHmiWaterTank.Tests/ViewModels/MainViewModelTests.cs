@@ -325,6 +325,33 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task InitializeAsync_WhenThemeUnset_UsesSystemTheme()
+    {
+        _settings.Current = new Settings { IsDarkTheme = null };
+        var themeService = new FakeThemeService { SystemDarkTheme = true };
+        var viewModel = CreateViewModel(themeService: themeService);
+
+        await viewModel.InitializeAsync();
+
+        Assert.True(viewModel.IsDarkTheme);
+        Assert.Equal([true], themeService.AppliedThemes);
+        Assert.Null(_settings.Current.IsDarkTheme);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenUserThemeSaved_OverridesSystemTheme()
+    {
+        _settings.Current = new Settings { IsDarkTheme = false };
+        var themeService = new FakeThemeService { SystemDarkTheme = true };
+        var viewModel = CreateViewModel(themeService: themeService);
+
+        await viewModel.InitializeAsync();
+
+        Assert.False(viewModel.IsDarkTheme);
+        Assert.Equal([false], themeService.AppliedThemes);
+    }
+
+    [Fact]
     public void ToggleThemeCommand_TogglesDarkThemeAndPersists()
     {
         var themeService = new FakeThemeService();
@@ -421,9 +448,13 @@ internal sealed class FakeThemeService : IThemeService
 {
     public List<bool> AppliedThemes { get; } = [];
 
+    public bool SystemDarkTheme { get; set; }
+
     public bool IsDarkTheme { get; private set; }
 
     public event EventHandler<bool>? ThemeChanged;
+
+    public bool IsSystemDarkTheme() => SystemDarkTheme;
 
     public void ApplyTheme(bool isDark)
     {

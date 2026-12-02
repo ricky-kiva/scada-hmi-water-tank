@@ -172,7 +172,7 @@
         <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
 
-    <!-- Action Buttons: white text on blue default, black background with white text on hover -->
+    <!-- Action Buttons: blue background + white text with theme-consistent hover -->
     <Style x:Key="PrimaryActionButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource TelemetryAccentBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource TelemetryAccentBrush}" />
@@ -196,13 +196,13 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="BtnBorder" Property="Background" Value="#000000" />
-                            <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#000000" />
+                            <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource TelemetryAccentHoverBrush}" />
+                            <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource TelemetryAccentHoverBrush}" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="BtnBorder" Property="Background" Value="#1E293B" />
-                            <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#1E293B" />
+                            <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource TelemetryAccentPressedBrush}" />
+                            <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource TelemetryAccentPressedBrush}" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
