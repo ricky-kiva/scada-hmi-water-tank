@@ -19,9 +19,13 @@ namespace ScadaHmiWaterTank.Models
 
         public bool AutoRetryEnabled { get; init; } = true;
 
-        public int AutoRetryIntervalSeconds { get; init; } = 120;
+        public int AutoRetryIntervalMinutes { get; init; } = 2;
 
         public int LoggingIntervalSeconds { get; init; } = 10;
+
+        public int LogRetentionDays { get; init; } = 7;
+
+        public bool DisableAutoLogDeletion { get; init; }
 
         public bool IsDarkTheme { get; init; }
 

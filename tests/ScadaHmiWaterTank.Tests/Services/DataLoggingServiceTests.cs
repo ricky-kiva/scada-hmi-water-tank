@@ -151,6 +151,68 @@ public sealed class DataLoggingServiceTests
         settings.Current = new Settings { LoggingIntervalSeconds = 120 };
         Assert.Equal(TimeSpan.FromSeconds(60), DataLoggingService.ResolveInterval(settings));
     }
+
+    [Fact]
+    public async Task PruneIfDueAsync_DeletesExpiredRowsOncePerDay()
+    {
+        var clock = new ScadaHmiWaterTank.Tests.Modbus.FakeTimeProvider();
+        clock.Advance(TimeSpan.FromDays(30));
+        var now = clock.GetUtcNow();
+
+        var repository = new FakeTankLogRepository();
+        repository.Rows.Add(new TankLogEntry(now.AddDays(-8), 10, 0, 0, false, false));
+        repository.Rows.Add(new TankLogEntry(now.AddDays(-2), 20, 0, 0, false, false));
+
+        var settings = new FakeSettingsService
+        {
+            Current = new Settings { LogRetentionDays = 7, DisableAutoLogDeletion = false }
+        };
+        await using var service = new DataLoggingService(
+            new FakeTankMonitoringService(),
+            repository,
+            settings,
+            clock);
+
+        await service.PruneIfDueAsync(CancellationToken.None);
+        Assert.Single(repository.Rows);
+        Assert.Equal(20.0, repository.Rows[0].TankLevel);
+
+        // Add another expired row 12 hours later: should NOT prune until 24h have elapsed
+        clock.Advance(TimeSpan.FromHours(12));
+        repository.Rows.Add(new TankLogEntry(clock.GetUtcNow().AddDays(-10), 5, 0, 0, false, false));
+        await service.PruneIfDueAsync(CancellationToken.None);
+        Assert.Equal(2, repository.Rows.Count);
+
+        // Advance past 24 hours: daily prune runs and removes expired row
+        clock.Advance(TimeSpan.FromHours(12));
+        await service.PruneIfDueAsync(CancellationToken.None);
+        Assert.Single(repository.Rows);
+        Assert.Equal(20.0, repository.Rows[0].TankLevel);
+    }
+
+    [Fact]
+    public async Task PruneIfDueAsync_WhenAutoDeletionDisabled_LeavesExpiredRowsIntact()
+    {
+        var clock = new ScadaHmiWaterTank.Tests.Modbus.FakeTimeProvider();
+        clock.Advance(TimeSpan.FromDays(30));
+
+        var repository = new FakeTankLogRepository();
+        repository.Rows.Add(new TankLogEntry(clock.GetUtcNow().AddDays(-30), 10, 0, 0, false, false));
+
+        var settings = new FakeSettingsService
+        {
+            Current = new Settings { LogRetentionDays = 7, DisableAutoLogDeletion = true }
+        };
+        await using var service = new DataLoggingService(
+            new FakeTankMonitoringService(),
+            repository,
+            settings,
+            clock);
+
+        await service.PruneIfDueAsync(CancellationToken.None);
+
+        Assert.Single(repository.Rows);
+    }
 }
 
 internal sealed class FakeTankLogRepository : ITankLogRepository
@@ -202,6 +264,15 @@ internal sealed class FakeTankLogRepository : ITankLogRepository
         }
 
         return Task.FromResult(result);
+    }
+
+    public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+    {
+        lock (Rows)
+        {
+            var removed = Rows.RemoveAll(row => row.Timestamp < cutoff);
+            return Task.FromResult(removed);
+        }
     }
 
     public async Task WaitForRowsAsync(int count, TimeSpan timeout)

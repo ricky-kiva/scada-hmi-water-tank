@@ -5,13 +5,16 @@ using ScadaHmiWaterTank.Models;
 namespace ScadaHmiWaterTank.Services
 {
     /// <summary>
-    /// Writes one six-field snapshot row at the configured interval (10-60 seconds) on a background loop.
-    /// Skips writes while the PLC connection is down.
+    /// Writes one six-field snapshot row at the configured interval (10-60 seconds) on a background loop
+    /// and deletes expired history once per day unless automatic deletion is disabled.
     /// </summary>
     public sealed class DataLoggingService : IDataLoggingService, IAsyncDisposable
     {
         public const int MinIntervalSeconds = 10;
         public const int MaxIntervalSeconds = 60;
+        public const int MinRetentionDays = 1;
+        public const int MaxRetentionDays = 365;
+        private static readonly TimeSpan RetentionPruneCadence = TimeSpan.FromDays(1);
 
         private readonly ITankMonitoringService _monitoringService;
         private readonly ITankLogRepository _repository;
@@ -22,21 +25,32 @@ namespace ScadaHmiWaterTank.Services
 
         private CancellationTokenSource? _cancellation;
         private Task? _loopTask;
+        private DateTimeOffset? _lastPruneUtc;
         private bool _isRunning;
 
         public DataLoggingService(
             ITankMonitoringService monitoringService,
             ITankLogRepository repository,
             ISettingsService settingsService)
+            : this(monitoringService, repository, settingsService, TimeProvider.System)
+        {
+        }
+
+        internal DataLoggingService(
+            ITankMonitoringService monitoringService,
+            ITankLogRepository repository,
+            ISettingsService settingsService,
+            TimeProvider timeProvider)
         {
             ArgumentNullException.ThrowIfNull(monitoringService);
             ArgumentNullException.ThrowIfNull(repository);
             ArgumentNullException.ThrowIfNull(settingsService);
+            ArgumentNullException.ThrowIfNull(timeProvider);
 
             _monitoringService = monitoringService;
             _repository = repository;
             _settingsService = settingsService;
-            _timeProvider = TimeProvider.System;
+            _timeProvider = timeProvider;
         }
 
         internal DataLoggingService(
@@ -130,13 +144,42 @@ namespace ScadaHmiWaterTank.Services
             await StopAsync().ConfigureAwait(false);
         }
 
+        internal async Task PruneIfDueAsync(CancellationToken cancellationToken)
+        {
+            if (_settingsService is null)
+            {
+                return;
+            }
+
+            var settings = _settingsService.Current;
+            if (settings.DisableAutoLogDeletion)
+            {
+                return;
+            }
+
+            var now = _timeProvider.GetUtcNow();
+            if (_lastPruneUtc is { } last && now - last < RetentionPruneCadence)
+            {
+                return;
+            }
+
+            var retentionDays = Math.Clamp(settings.LogRetentionDays, MinRetentionDays, MaxRetentionDays);
+            var cutoff = now - TimeSpan.FromDays(retentionDays);
+            await _repository.DeleteOlderThanAsync(cutoff, cancellationToken).ConfigureAwait(false);
+            _lastPruneUtc = now;
+        }
+
         private async Task RunAsync(TimeSpan interval, CancellationToken cancellationToken)
         {
             using var timer = new PeriodicTimer(interval, _timeProvider);
             try
             {
+                await TryPruneSafelyAsync(cancellationToken).ConfigureAwait(false);
+
                 while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
                 {
+                    await TryPruneSafelyAsync(cancellationToken).ConfigureAwait(false);
+
                     var snapshot = _monitoringService.CurrentSnapshot;
                     if (snapshot is null || !_monitoringService.IsConnected)
                     {
@@ -177,6 +220,24 @@ namespace ScadaHmiWaterTank.Services
                 {
                     _isRunning = false;
                 }
+            }
+        }
+
+        private async Task TryPruneSafelyAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await PruneIfDueAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                var loggingException = exception as DataLoggingException
+                    ?? new DataLoggingException("Failed to prune expired tank history.", exception);
+                LoggingFailed?.Invoke(this, loggingException);
             }
         }
     }

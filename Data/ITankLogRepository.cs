@@ -13,5 +13,7 @@ namespace ScadaHmiWaterTank.Data
             DateTimeOffset from,
             DateTimeOffset to,
             CancellationToken cancellationToken = default);
+
+        Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default);
     }
 }

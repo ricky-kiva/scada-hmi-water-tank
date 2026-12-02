@@ -10,18 +10,29 @@ namespace ScadaHmiWaterTank.ViewModels
 {
     public sealed partial class SettingsViewModel : ObservableObject
     {
-        public const int MinAutoRetrySeconds = 5;
-        public const int MaxAutoRetrySeconds = 3600;
+        public const int MinAutoRetryMinutes = 1;
+        public const int MaxAutoRetryMinutes = 60;
         public const int MinLoggingSeconds = 10;
         public const int MaxLoggingSeconds = 60;
+        public const int MinRetentionDays = 1;
+        public const int MaxRetentionDays = 365;
+        public const string PlcRepositoryUrl = "https://github.com/ricky-kiva/plc-water-tank";
 
         private readonly ISettingsService _settingsService;
+        private readonly Action<string> _openExternalUrl;
         private bool _isSyncingNumericText;
 
         public SettingsViewModel(ISettingsService settingsService)
+            : this(settingsService, _ => { })
+        {
+        }
+
+        public SettingsViewModel(ISettingsService settingsService, Action<string> openExternalUrl)
         {
             ArgumentNullException.ThrowIfNull(settingsService);
+            ArgumentNullException.ThrowIfNull(openExternalUrl);
             _settingsService = settingsService;
+            _openExternalUrl = openExternalUrl;
             Reload();
         }
 
@@ -44,14 +55,23 @@ namespace ScadaHmiWaterTank.ViewModels
         private bool _autoRetryEnabled = true;
 
         [ObservableProperty]
-        private int _autoRetryIntervalSeconds = 120;
+        private int _autoRetryIntervalMinutes = 2;
 
         [ObservableProperty]
-        private string _autoRetryIntervalText = "120";
+        private string _autoRetryIntervalText = "2";
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(LoggingIntervalSummary))]
         private int _loggingIntervalSeconds = 10;
+
+        [ObservableProperty]
+        private int _logRetentionDays = 7;
+
+        [ObservableProperty]
+        private string _logRetentionDaysText = "7";
+
+        [ObservableProperty]
+        private bool _disableAutoLogDeletion;
 
         [ObservableProperty]
         private string _backupExportPath = string.Empty;
@@ -74,6 +94,12 @@ namespace ScadaHmiWaterTank.ViewModels
             ApplyModel(new Settings());
         }
 
+        [RelayCommand]
+        private void OpenPlcRepository()
+        {
+            _openExternalUrl(PlcRepositoryUrl);
+        }
+
         partial void OnModbusIpAddressChanged(string value) => ClearValidation();
 
         partial void OnModbusPortChanged(int value)
@@ -90,13 +116,21 @@ namespace ScadaHmiWaterTank.ViewModels
 
         partial void OnAutoRetryEnabledChanged(bool value) => ClearValidation();
 
-        partial void OnAutoRetryIntervalSecondsChanged(int value)
+        partial void OnAutoRetryIntervalMinutesChanged(int value)
             => SyncTextFromInt(value, text => AutoRetryIntervalText = text);
 
         partial void OnAutoRetryIntervalTextChanged(string value)
-            => SyncIntFromText(value, parsed => AutoRetryIntervalSeconds = parsed);
+            => SyncIntFromText(value, parsed => AutoRetryIntervalMinutes = parsed);
 
         partial void OnLoggingIntervalSecondsChanged(int value) => ClearValidation();
+
+        partial void OnLogRetentionDaysChanged(int value)
+            => SyncTextFromInt(value, text => LogRetentionDaysText = text);
+
+        partial void OnLogRetentionDaysTextChanged(string value)
+            => SyncIntFromText(value, parsed => LogRetentionDays = parsed);
+
+        partial void OnDisableAutoLogDeletionChanged(bool value) => ClearValidation();
 
         partial void OnBackupExportPathChanged(string value) => ClearValidation();
 
@@ -106,7 +140,8 @@ namespace ScadaHmiWaterTank.ViewModels
             if (!Validate(
                 out var port,
                 out var pollingIntervalMs,
-                out var autoRetryIntervalSeconds,
+                out var autoRetryIntervalMinutes,
+                out var logRetentionDays,
                 out var normalizedBackupPath))
             {
                 return;
@@ -119,8 +154,10 @@ namespace ScadaHmiWaterTank.ViewModels
                 ModbusPort = port,
                 PollingIntervalMs = pollingIntervalMs,
                 AutoRetryEnabled = AutoRetryEnabled,
-                AutoRetryIntervalSeconds = autoRetryIntervalSeconds,
+                AutoRetryIntervalMinutes = autoRetryIntervalMinutes,
                 LoggingIntervalSeconds = LoggingIntervalSeconds,
+                LogRetentionDays = logRetentionDays,
+                DisableAutoLogDeletion = DisableAutoLogDeletion,
                 BackupExportPath = normalizedBackupPath
             });
 
@@ -137,9 +174,12 @@ namespace ScadaHmiWaterTank.ViewModels
                 PollingIntervalMs = settings.PollingIntervalMs;
                 PollingIntervalText = settings.PollingIntervalMs.ToString(CultureInfo.InvariantCulture);
                 AutoRetryEnabled = settings.AutoRetryEnabled;
-                AutoRetryIntervalSeconds = settings.AutoRetryIntervalSeconds;
-                AutoRetryIntervalText = settings.AutoRetryIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+                AutoRetryIntervalMinutes = settings.AutoRetryIntervalMinutes;
+                AutoRetryIntervalText = settings.AutoRetryIntervalMinutes.ToString(CultureInfo.InvariantCulture);
                 LoggingIntervalSeconds = settings.LoggingIntervalSeconds;
+                LogRetentionDays = settings.LogRetentionDays;
+                LogRetentionDaysText = settings.LogRetentionDays.ToString(CultureInfo.InvariantCulture);
+                DisableAutoLogDeletion = settings.DisableAutoLogDeletion;
                 BackupExportPath = settings.BackupExportPath;
             });
 
@@ -193,12 +233,14 @@ namespace ScadaHmiWaterTank.ViewModels
         private bool Validate(
             out int port,
             out int pollingIntervalMs,
-            out int autoRetryIntervalSeconds,
+            out int autoRetryIntervalMinutes,
+            out int logRetentionDays,
             out string normalizedBackupPath)
         {
             port = 0;
             pollingIntervalMs = 0;
-            autoRetryIntervalSeconds = 0;
+            autoRetryIntervalMinutes = 0;
+            logRetentionDays = 0;
             normalizedBackupPath = string.Empty;
 
             if (!IPAddress.TryParse(ModbusIpAddress?.Trim(), out _))
@@ -221,16 +263,23 @@ namespace ScadaHmiWaterTank.ViewModels
                 return false;
             }
 
-            if (!int.TryParse(AutoRetryIntervalText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out autoRetryIntervalSeconds)
-                || autoRetryIntervalSeconds is < MinAutoRetrySeconds or > MaxAutoRetrySeconds)
+            if (!int.TryParse(AutoRetryIntervalText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out autoRetryIntervalMinutes)
+                || autoRetryIntervalMinutes is < MinAutoRetryMinutes or > MaxAutoRetryMinutes)
             {
-                ValidationMessage = $"Auto-retry interval must be between {MinAutoRetrySeconds} and {MaxAutoRetrySeconds} seconds.";
+                ValidationMessage = $"Auto-retry interval must be between {MinAutoRetryMinutes} and {MaxAutoRetryMinutes} minutes.";
                 return false;
             }
 
             if (LoggingIntervalSeconds is < MinLoggingSeconds or > MaxLoggingSeconds)
             {
                 ValidationMessage = $"Logging interval must be between {MinLoggingSeconds} and {MaxLoggingSeconds} seconds.";
+                return false;
+            }
+
+            if (!int.TryParse(LogRetentionDaysText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out logRetentionDays)
+                || logRetentionDays is < MinRetentionDays or > MaxRetentionDays)
+            {
+                ValidationMessage = $"Log retention must be between {MinRetentionDays} and {MaxRetentionDays} days.";
                 return false;
             }
 

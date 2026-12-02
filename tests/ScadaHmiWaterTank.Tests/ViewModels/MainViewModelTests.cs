@@ -362,7 +362,7 @@ public sealed class MainViewModelTests
         _settings.Current = new Settings
         {
             AutoRetryEnabled = true,
-            AutoRetryIntervalSeconds = 120
+            AutoRetryIntervalMinutes = 2
         };
         var monitoring = new FakeTankMonitoringService
         {
@@ -376,8 +376,8 @@ public sealed class MainViewModelTests
         monitoring.StartException = null;
         monitoring.ConnectOnStart = true;
 
-        // Trigger the configured 120s auto-retry tick deterministically via FakeTimeProvider
-        await viewModel.WaitForAutoRetryTickForTestAsync(() => clock.Advance(TimeSpan.FromSeconds(120)));
+        // Trigger the configured 2-minute auto-retry tick deterministically via FakeTimeProvider
+        await viewModel.WaitForAutoRetryTickForTestAsync(() => clock.Advance(TimeSpan.FromMinutes(2)));
 
         Assert.True(viewModel.IsConnected);
         Assert.Equal(2, monitoring.StartCount);

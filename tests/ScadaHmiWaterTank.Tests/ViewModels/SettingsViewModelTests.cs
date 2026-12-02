@@ -192,17 +192,19 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public void Constructor_LoadsAutoRetryAndLoggingDefaults()
+    public void Constructor_LoadsAutoRetryLoggingAndRetentionDefaults()
     {
         var viewModel = new SettingsViewModel(_settings);
 
         Assert.True(viewModel.AutoRetryEnabled);
-        Assert.Equal(120, viewModel.AutoRetryIntervalSeconds);
+        Assert.Equal(2, viewModel.AutoRetryIntervalMinutes);
         Assert.Equal(10, viewModel.LoggingIntervalSeconds);
+        Assert.Equal(7, viewModel.LogRetentionDays);
+        Assert.False(viewModel.DisableAutoLogDeletion);
     }
 
     [Fact]
-    public void Save_PersistsAutoRetryAndLoggingIntervals()
+    public void Save_PersistsAutoRetryMinutesLoggingAndRetention()
     {
         var viewModel = new SettingsViewModel(_settings)
         {
@@ -211,25 +213,35 @@ public sealed class SettingsViewModelTests
             PollingIntervalText = "250",
             BackupExportPath = @"D:\Exports",
             AutoRetryEnabled = false,
-            AutoRetryIntervalText = "45",
-            LoggingIntervalSeconds = 30
+            AutoRetryIntervalText = "5",
+            LoggingIntervalSeconds = 30,
+            LogRetentionDaysText = "14",
+            DisableAutoLogDeletion = true
         };
 
         viewModel.SaveCommand.Execute(null);
 
         Assert.Equal(1, _settings.SaveCount);
         Assert.False(_settings.Current.AutoRetryEnabled);
-        Assert.Equal(45, _settings.Current.AutoRetryIntervalSeconds);
+        Assert.Equal(5, _settings.Current.AutoRetryIntervalMinutes);
         Assert.Equal(30, _settings.Current.LoggingIntervalSeconds);
+        Assert.Equal(14, _settings.Current.LogRetentionDays);
+        Assert.True(_settings.Current.DisableAutoLogDeletion);
     }
 
     [Theory]
-    [InlineData("4", 10)]
-    [InlineData("3601", 10)]
-    [InlineData("abc", 10)]
-    [InlineData("120", 9)]
-    [InlineData("120", 61)]
-    public void Save_InvalidAutoRetryOrLoggingInterval_DoesNotPersist(string retryText, int loggingSeconds)
+    [InlineData("0", 10, "7")]
+    [InlineData("61", 10, "7")]
+    [InlineData("abc", 10, "7")]
+    [InlineData("2", 9, "7")]
+    [InlineData("2", 61, "7")]
+    [InlineData("2", 10, "0")]
+    [InlineData("2", 10, "366")]
+    [InlineData("2", 10, "bad")]
+    public void Save_InvalidAutoRetryLoggingOrRetention_DoesNotPersist(
+        string retryText,
+        int loggingSeconds,
+        string retentionText)
     {
         var viewModel = new SettingsViewModel(_settings)
         {
@@ -239,7 +251,8 @@ public sealed class SettingsViewModelTests
             BackupExportPath = @"D:\Exports",
             AutoRetryEnabled = true,
             AutoRetryIntervalText = retryText,
-            LoggingIntervalSeconds = loggingSeconds
+            LoggingIntervalSeconds = loggingSeconds,
+            LogRetentionDaysText = retentionText
         };
 
         viewModel.SaveCommand.Execute(null);
@@ -259,8 +272,10 @@ public sealed class SettingsViewModelTests
             PollingIntervalText = "400",
             BackupExportPath = @"D:\Custom",
             AutoRetryEnabled = false,
-            AutoRetryIntervalText = "30",
+            AutoRetryIntervalText = "15",
             LoggingIntervalSeconds = 45,
+            LogRetentionDaysText = "30",
+            DisableAutoLogDeletion = true,
             ValidationMessage = "stale"
         };
 
@@ -271,9 +286,22 @@ public sealed class SettingsViewModelTests
         Assert.Equal(defaults.PollingIntervalMs, viewModel.PollingIntervalMs);
         Assert.Equal(defaults.BackupExportPath, viewModel.BackupExportPath);
         Assert.True(viewModel.AutoRetryEnabled);
-        Assert.Equal(120, viewModel.AutoRetryIntervalSeconds);
+        Assert.Equal(2, viewModel.AutoRetryIntervalMinutes);
         Assert.Equal(10, viewModel.LoggingIntervalSeconds);
+        Assert.Equal(7, viewModel.LogRetentionDays);
+        Assert.False(viewModel.DisableAutoLogDeletion);
         Assert.Empty(viewModel.ValidationMessage);
         Assert.Equal(0, _settings.SaveCount);
+    }
+
+    [Fact]
+    public void OpenPlcRepositoryCommand_OpensHttpsRepositoryLink()
+    {
+        var opened = new List<string>();
+        var viewModel = new SettingsViewModel(_settings, url => opened.Add(url));
+
+        viewModel.OpenPlcRepositoryCommand.Execute(null);
+
+        Assert.Equal(["https://github.com/ricky-kiva/plc-water-tank"], opened);
     }
 }

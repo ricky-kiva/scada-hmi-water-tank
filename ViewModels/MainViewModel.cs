@@ -372,7 +372,7 @@ namespace ScadaHmiWaterTank.ViewModels
             var settings = _settingsService.Current;
             var shouldRun = !_monitoringService.IsConnected
                 && settings.AutoRetryEnabled
-                && settings.AutoRetryIntervalSeconds > 0;
+                && settings.AutoRetryIntervalMinutes > 0;
 
             if (!shouldRun)
             {
@@ -386,11 +386,11 @@ namespace ScadaHmiWaterTank.ViewModels
                 return;
             }
 
-            var interval = TimeSpan.FromSeconds(
+            var interval = TimeSpan.FromMinutes(
                 Math.Clamp(
-                    settings.AutoRetryIntervalSeconds,
-                    SettingsViewModel.MinAutoRetrySeconds,
-                    SettingsViewModel.MaxAutoRetrySeconds));
+                    settings.AutoRetryIntervalMinutes,
+                    SettingsViewModel.MinAutoRetryMinutes,
+                    SettingsViewModel.MaxAutoRetryMinutes));
 
             lock (_retryGate)
             {
