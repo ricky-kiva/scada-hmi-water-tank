@@ -75,7 +75,7 @@ public sealed class TrendViewModelTests
         var clock = new FakeTimeProvider();
         clock.Advance(TimeSpan.FromHours(10));
         var repository = new FakeTankLogRepository();
-        repository.Rows.Add(new TankLogEntry(clock.GetUtcNow().AddMinutes(-9), 20, 0, 0, false, false));
+        repository.Rows.Add(new TankLogEntry(clock.GetUtcNow().AddMinutes(-4), 20, 0, 0, false, false));
         var monitoring = new FakeTankMonitoringService();
         var viewModel = new TrendViewModel(
             repository,
@@ -87,8 +87,9 @@ public sealed class TrendViewModelTests
         clock.Advance(TimeSpan.FromMinutes(2));
         monitoring.RaiseSnapshot(new TankSnapshot { Timestamp = clock.GetUtcNow(), TankLevel = 40 });
 
-        Assert.All(viewModel.Points, point => Assert.True(point.Timestamp >= clock.GetUtcNow().AddMinutes(-10)));
-        Assert.Equal(40, viewModel.Points[^1].TankLevel);
+        var remaining = Assert.Single(viewModel.Points);
+        Assert.True(remaining.Timestamp >= clock.GetUtcNow().AddMinutes(-5));
+        Assert.Equal(40, remaining.TankLevel);
     }
 
     [Fact]
@@ -191,7 +192,7 @@ public sealed class TrendViewModelTests
         clock.Advance(TimeSpan.FromHours(10));
         var now = clock.GetUtcNow();
         var repository = new FakeTankLogRepository();
-        for (var minute = 5; minute >= 1; minute--)
+        for (var minute = 4; minute >= 1; minute--)
         {
             repository.Rows.Add(new TankLogEntry(now.AddMinutes(-minute), 30 + minute * 5, 0, 0, false, false));
         }
@@ -205,12 +206,12 @@ public sealed class TrendViewModelTests
 
         Assert.Equal("Tank Level Trend", viewModel.Title);
         await viewModel.InitializeAsync();
-        Assert.Equal(5, viewModel.Points.Count);
+        Assert.Equal(4, viewModel.Points.Count);
 
         clock.Advance(TimeSpan.FromSeconds(2));
         monitoring.RaiseSnapshot(new TankSnapshot { Timestamp = clock.GetUtcNow(), TankLevel = 60.0 });
 
-        Assert.Equal(6, viewModel.Points.Count);
+        Assert.Equal(5, viewModel.Points.Count);
         Assert.Equal(60.0, viewModel.Points[^1].TankLevel);
     }
 }
@@ -247,7 +248,7 @@ public sealed class RateOfChangeTrendViewModelTests
     }
 
     [Fact]
-    public void Snapshot_TrimsRatePointsOlderThanTenMinutesAndIgnoresNonFinite()
+    public void Snapshot_TrimsRatePointsOlderThanFiveMinutesAndIgnoresNonFinite()
     {
         var clock = new FakeTimeProvider();
         clock.Advance(TimeSpan.FromHours(10));
@@ -259,7 +260,7 @@ public sealed class RateOfChangeTrendViewModelTests
             Timestamp = clock.GetUtcNow(),
             TankLevelRateOfChange = 3.0
         });
-        clock.Advance(TimeSpan.FromMinutes(11));
+        clock.Advance(TimeSpan.FromMinutes(6));
         monitoring.RaiseSnapshot(new TankSnapshot
         {
             Timestamp = clock.GetUtcNow(),

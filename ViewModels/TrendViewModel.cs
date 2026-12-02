@@ -10,7 +10,7 @@ namespace ScadaHmiWaterTank.ViewModels
 {
     public sealed partial class TrendViewModel : BentoTileViewModel, IDisposable
     {
-        internal static readonly TimeSpan TrendWindow = TimeSpan.FromMinutes(10);
+        internal static readonly TimeSpan TrendWindow = TimeSpan.FromMinutes(5);
         internal static readonly TimeSpan LivePointInterval = TimeSpan.FromSeconds(1);
 
         private readonly ITankLogRepository _repository;
