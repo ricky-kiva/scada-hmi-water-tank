@@ -36,6 +36,8 @@ namespace ScadaHmiWaterTank.Services
                 _ => new DatabaseInitializer(DatabasePaths.Default));
             services.AddSingleton<ITankLogRepository>(
                 _ => new TankLogRepository(DatabasePaths.Default));
+            services.AddSingleton<IDatabaseBackupService>(
+                _ => new DatabaseBackupService(DatabasePaths.Default));
             services.AddSingleton<IDataLoggingService>(
                 provider => new DataLoggingService(
                     provider.GetRequiredService<ITankMonitoringService>(),
@@ -71,11 +73,14 @@ namespace ScadaHmiWaterTank.Services
                     provider.GetRequiredService<ITankMonitoringService>(),
                     provider.GetRequiredService<IUiDispatcher>()));
 
-            services.AddTransient<SettingsViewModel>();
+            services.AddSingleton<Action<string>>(_ => LaunchHttpsUrl);
+            services.AddTransient(
+                provider => new SettingsViewModel(
+                    provider.GetRequiredService<ISettingsService>(),
+                    provider.GetRequiredService<IDatabaseBackupService>(),
+                    provider.GetRequiredService<Action<string>>()));
             services.AddSingleton<Func<SettingsViewModel>>(
                 provider => () => provider.GetRequiredService<SettingsViewModel>());
-
-            services.AddSingleton<Action<string>>(_ => LaunchHttpsUrl);
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<MainWindow>();
 
