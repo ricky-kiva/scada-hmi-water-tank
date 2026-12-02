@@ -6,6 +6,7 @@
         xmlns:controls="clr-namespace:ScadaHmiWaterTank.Controls"
         mc:Ignorable="d"
         Title="Simple Tank Level Monitoring &amp; Control System"
+        Icon="pack://application:,,,/ScadaHmiWaterTank;component/Assets/app-icon.ico"
         Height="820"
         Width="1240"
         MinHeight="560"
