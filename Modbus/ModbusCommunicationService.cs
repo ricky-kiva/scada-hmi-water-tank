@@ -15,6 +15,7 @@ namespace ScadaHmiWaterTank.Modbus
         private readonly object _sync = new();
         private readonly SemaphoreSlim _requestLock = new(1, 1);
 
+        private TankSnapshot? _latestSnapshot;
         private IModbusClientTransport? _transport;
         private CancellationTokenSource? _pollingCancellation;
         private Task? _pollingTask;
@@ -54,7 +55,7 @@ namespace ScadaHmiWaterTank.Modbus
             }
         }
 
-        public TankSnapshot? LatestSnapshot { get; private set; }
+        public TankSnapshot? LatestSnapshot => Volatile.Read(ref _latestSnapshot);
 
         public event EventHandler<TankSnapshot>? SnapshotReceived;
 
@@ -704,7 +705,7 @@ namespace ScadaHmiWaterTank.Modbus
 
         private void Publish(TankSnapshot snapshot)
         {
-            LatestSnapshot = snapshot;
+            Volatile.Write(ref _latestSnapshot, snapshot);
             SnapshotReceived?.Invoke(this, snapshot);
         }
 

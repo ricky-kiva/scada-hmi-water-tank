@@ -80,6 +80,27 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Empty(settings.BentoLayout);
     }
 
+    [Fact]
+    public async Task Save_ConcurrentCalls_PersistCleanlyWithoutFileLockFailure()
+    {
+        var service = new SettingsService(_settingsPath);
+
+        var tasks = Enumerable.Range(1, 24).Select(index => Task.Run(() =>
+        {
+            service.Save(new Settings
+            {
+                ModbusPort = 1500 + index,
+                PollingIntervalMs = 250
+            });
+            _ = service.Load();
+        }));
+
+        await Task.WhenAll(tasks);
+
+        var final = service.Load();
+        Assert.InRange(final.ModbusPort, 1501, 1524);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory))
