@@ -10,6 +10,8 @@ namespace ScadaHmiWaterTank.ViewModels
 {
     public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
+        private const string SimCommsWarningText = "PLC connected, but FactoryForge simulation link (SimCommsOk) is down.";
+
         private readonly ISettingsService _settingsService;
         private readonly IUiDispatcher _dispatcher;
         private readonly IReadOnlyList<BentoTileViewModel> _allTiles;
@@ -59,6 +61,7 @@ namespace ScadaHmiWaterTank.ViewModels
             _timeProvider = timeProvider ?? TimeProvider.System;
 
             _monitoringService.ConnectionStateChanged += OnConnectionStateChanged;
+            _monitoringService.SnapshotUpdated += OnSnapshotUpdated;
             _loggingService.LoggingFailed += OnLoggingFailed;
             _loggingService.LoggingSucceeded += OnLoggingSucceeded;
 
@@ -262,6 +265,7 @@ namespace ScadaHmiWaterTank.ViewModels
 
             _disposed = true;
             _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
+            _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
             _loggingService.LoggingFailed -= OnLoggingFailed;
             _loggingService.LoggingSucceeded -= OnLoggingSucceeded;
 
@@ -529,8 +533,16 @@ namespace ScadaHmiWaterTank.ViewModels
                 _dispatcher.Invoke(() =>
                 {
                     IsConnected = _monitoringService.IsConnected;
-                    HasStatusAlert = !IsConnected;
-                    StatusText = IsConnected ? "PLC connected." : "PLC disconnected.";
+                    if (IsConnected && _monitoringService.CurrentSnapshot is { SimCommsOk: false })
+                    {
+                        HasStatusAlert = true;
+                        StatusText = SimCommsWarningText;
+                    }
+                    else
+                    {
+                        HasStatusAlert = !IsConnected;
+                        StatusText = IsConnected ? "PLC connected." : "PLC disconnected.";
+                    }
                 });
             }
             catch (Exception exception)
@@ -567,11 +579,44 @@ namespace ScadaHmiWaterTank.ViewModels
             _dispatcher.Invoke(() =>
             {
                 IsConnected = connected;
-                HasStatusAlert = !connected;
-                StatusText = connected ? "PLC connected." : "PLC disconnected.";
+                if (connected && _monitoringService.CurrentSnapshot is { SimCommsOk: false })
+                {
+                    HasStatusAlert = true;
+                    StatusText = SimCommsWarningText;
+                }
+                else
+                {
+                    HasStatusAlert = !connected;
+                    StatusText = connected ? "PLC connected." : "PLC disconnected.";
+                }
             });
 
             EnsureAutoRetryState();
+        }
+
+        private void OnSnapshotUpdated(object? sender, TankSnapshot snapshot)
+        {
+            _dispatcher.Invoke(() =>
+            {
+                if (!IsConnected)
+                {
+                    return;
+                }
+
+                if (!snapshot.SimCommsOk)
+                {
+                    if (!HasStatusAlert || StatusText == "PLC connected.")
+                    {
+                        HasStatusAlert = true;
+                        StatusText = SimCommsWarningText;
+                    }
+                }
+                else if (StatusText == SimCommsWarningText)
+                {
+                    HasStatusAlert = false;
+                    StatusText = "PLC connected.";
+                }
+            });
         }
 
         private void OnLoggingFailed(object? sender, DataLoggingException exception)
