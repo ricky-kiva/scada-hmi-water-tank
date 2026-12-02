@@ -411,6 +411,26 @@ public sealed class MainViewModelTests
         await viewModel.ShutdownAsync();
     }
 
+    [Fact]
+    public async Task SnapshotUpdated_WhenSimCommsDown_ShowsWarningAndClearsWhenHealthy()
+    {
+        var monitoring = new FakeTankMonitoringService { ConnectOnStart = true };
+        var viewModel = CreateViewModel(monitoring);
+        await viewModel.InitializeAsync();
+
+        monitoring.RaiseSnapshot(new TankSnapshot { SimCommsOk = false });
+
+        Assert.True(viewModel.IsConnected);
+        Assert.True(viewModel.HasStatusAlert);
+        Assert.Contains("simulation", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
+
+        monitoring.RaiseSnapshot(new TankSnapshot { SimCommsOk = true });
+
+        Assert.False(viewModel.HasStatusAlert);
+        Assert.Equal("PLC connected.", viewModel.StatusText);
+        await viewModel.ShutdownAsync();
+    }
+
     private MainViewModel CreateViewModel(
         FakeTankMonitoringService? monitoring = null,
         FakeDataLoggingService? logging = null,

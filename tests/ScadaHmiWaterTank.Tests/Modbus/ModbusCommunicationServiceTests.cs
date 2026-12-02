@@ -426,6 +426,52 @@ public sealed class ModbusCommunicationServiceTests
         Assert.Equal(45.0, snapshot.DrainCommand);
     }
 
+    [Fact]
+    public async Task ReadSnapshotAsync_DuringStoppedStartPending_PreservesMachineCommandTrue()
+    {
+        var transport = CreateTransport(threshold: 80.0);
+        transport.InputRegisters[8] = 0; // STOPPED
+        transport.Coils[0] = false;
+        var service = CreateService(transport);
+        await service.ConnectAsync();
+
+        await service.WriteMachineCommandAsync(true);
+        transport.Calls.Clear();
+
+        // Simulate a poll arriving before the PLC scan transitions MachineState from 0 to 1
+        var snapshot = await service.ReadSnapshotAsync();
+
+        Assert.True(snapshot.MachineCommand);
+        Assert.True(transport.Coils[0]);
+        Assert.DoesNotContain(
+            transport.Calls,
+            call => call.Operation == "WriteSingleCoil" && call.Address == 0 && !call.BoolValue);
+    }
+
+    [Fact]
+    public async Task ReadSnapshotAsync_WhenFaultTransitionsToStoppedWithCoilTrue_WritesCoilFalse()
+    {
+        var transport = CreateTransport(threshold: 80.0);
+        transport.InputRegisters[8] = 2; // FAULT
+        transport.Coils[0] = false;
+        var service = CreateService(transport);
+        await service.ConnectAsync();
+
+        await service.ReadSnapshotAsync();
+        transport.InputRegisters[8] = 0; // FAULT -> STOPPED auto-clear while Coil 0 was held TRUE
+        transport.Coils[0] = true;
+        transport.Calls.Clear();
+
+        var snapshot = await service.ReadSnapshotAsync();
+
+        Assert.Equal(MachineState.Stopped, snapshot.MachineState);
+        Assert.False(snapshot.MachineCommand);
+        var reset = Assert.Single(
+            transport.Calls,
+            call => call.Operation == "WriteSingleCoil" && call.Address == 0);
+        Assert.False(reset.BoolValue);
+    }
+
     private static ModbusCommunicationService CreateService(
         FakeModbusTransport transport,
         ModbusConnectionOptions? options = null,
@@ -638,6 +684,10 @@ internal sealed class FakeModbusTransport : IModbusClientTransport
         try
         {
             await SimulateWriteAsync(cancellationToken);
+            if (address < Coils.Length)
+            {
+                Coils[address] = value;
+            }
         }
         finally
         {
