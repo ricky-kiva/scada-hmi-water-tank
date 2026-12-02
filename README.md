@@ -11,19 +11,16 @@
   <a href="https://github.com/malgaroshy-maker/factoryforge"><img src="https://img.shields.io/badge/FactoryForge-1.1.1-2E7D32" alt="FactoryForge 1.1.1"></a>
 </p>
 
-Windows desktop SCADA/HMI client (`ScadaHmiWaterTank`) for real-time water tank level monitoring and valve control over Modbus TCP. Built with .NET 10 WPF, MVVM (`CommunityToolkit.Mvvm`), SQLite (`Microsoft.Data.Sqlite`), and `NModbus`, paired with a CODESYS V3.5 PLC and FactoryForge 3D process simulation.
-
-> **Repository scope:** This repository contains only the WPF SCADA/HMI desktop client. The CODESYS PLC program lives in [`ricky-kiva/plc-water-tank`](https://github.com/ricky-kiva/plc-water-tank), and both sides communicate strictly via [`docs/contract/PLC_SCADA_Integration_Contract.md`](docs/contract/PLC_SCADA_Integration_Contract.md). When no PLC is reachable, the HMI still launches cleanly into standby mode.
+Windows desktop SCADA/HMI client for monitoring and controlling a water tank over Modbus TCP. Paired with the CODESYS V3.5 PLC project in [`ricky-kiva/plc-water-tank`](https://github.com/ricky-kiva/plc-water-tank) and [FactoryForge](https://github.com/malgaroshy-maker/factoryforge) 3D simulation via [`PLC_SCADA_Integration_Contract.md`](docs/contract/PLC_SCADA_Integration_Contract.md).
 
 ## Features
 
-- **Bento Box operator dashboard** — drag-and-drop reorderable 1:1 and horizontal tiles with session-persisted arrangement and Windows 11-inspired Fluent Light/Dark themes.
-- **Machine control & tank level gauge** — Start/Stop command with running/stopped state feedback and dynamic `0–100%` water-level illustration.
-- **Fill & drain valve control** — `0–100%` setpoint sliders with immediate `OFF` (`0`) actions.
-- **High-level & fault alarming** — configurable `0–100%` alarm threshold (default `80%`) synced to the PLC plus clear Tank Fault and High-Level alarm beacon states.
-- **Live & historical trend charts** — custom WPF Tank Level Trend (with live limit overlay) and Rate of Change Trend (`%/s`).
-- **Non-blocking SQLite logging & backup** — schema-versioned local history logging (`10 s` default interval) and consistent online backup export defaulting to Windows `Downloads`.
-- **Settings & Modbus diagnostics** — vertically resizable Settings dialog for Modbus TCP IP/port/unit ID, polling/timeout/auto-retry, logging interval/retention, theme, backup path, and `SimCommsOk` simulation link feedback.
+- **Bento Box dashboard** — drag-and-drop reorderable tiles with saved layout and Light/Dark themes.
+- **Tank & machine control** — Start/Stop command, live `0–100%` tank gauge, and fill/drain sliders with `OFF` buttons.
+- **Alarms** — configurable high-level threshold (`80%` default) with High-Level and Tank Fault beacon indicators.
+- **Live & historical trends** — Tank Level Trend and Rate of Change Trend (`%/s`).
+- **SQLite logging & backup** — background `10 s` history logging and on-demand database export.
+- **Settings** — Modbus TCP IP/port/unit ID, polling/logging intervals, theme, and backup folder.
 
 ## Screenshots
 
@@ -41,92 +38,79 @@ Windows desktop SCADA/HMI client (`ScadaHmiWaterTank`) for real-time water tank 
 
 ## Prerequisites
 
-- **Running packaged releases:** Windows 10 or 11 (`x64`). Both the per-user installer and portable ZIP are self-contained and require no separate .NET runtime.
-- **Building from source:** Windows with [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-- **Closed-loop simulation (optional):**
-  - [CODESYS V3.5](https://www.codesys.com/) (`CODESYS Control Win V3`) with [`ricky-kiva/plc-water-tank`](https://github.com/ricky-kiva/plc-water-tank)
-  - [FactoryForge 1.1.1](https://github.com/malgaroshy-maker/factoryforge)
-- **Local installer packaging & signing (optional):** [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`ISCC.exe`) and Windows SDK (`signtool.exe`).
+- **Packaged release:** Windows 10 or 11 (`x64`) — no .NET runtime install needed.
+- **From source:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+- **Live simulation (optional):** [CODESYS V3.5](https://www.codesys.com/) (`CODESYS Control Win V3`) and [FactoryForge 1.1.1](https://github.com/malgaroshy-maker/factoryforge).
 
 ## Installation
 
-Download the latest release artifacts from [Releases](https://github.com/ricky-kiva/scada-hmi-water-tank/releases):
+Download artifacts from [Releases](https://github.com/ricky-kiva/scada-hmi-water-tank/releases):
 
-- **Installer (recommended):** Run `ScadaHmiWaterTank-<version>-setup.exe` for per-user installation under `%LOCALAPPDATA%\Programs\ScadaHmiWaterTank` (no administrator rights required).
-- **Portable:** Extract `ScadaHmiWaterTank-<version>-portable-win-x64.zip` anywhere and launch `ScadaHmiWaterTank.exe`.
+- **Installer (recommended):** Run `ScadaHmiWaterTank-<version>-setup.exe` (installs per user under `%LOCALAPPDATA%\Programs\ScadaHmiWaterTank`).
+- **Portable:** Extract `ScadaHmiWaterTank-<version>-portable-win-x64.zip` and run `ScadaHmiWaterTank.exe`.
 
-Verify any download against `SHA256SUMS.txt`:
+Verify checksums against `SHA256SUMS.txt`:
 
 ```powershell
 (Get-FileHash .\ScadaHmiWaterTank-<version>-setup.exe -Algorithm SHA256).Hash
 ```
 
-> Release binaries are Authenticode-signed with an RFC 3161 timestamp. Because the current signing certificate is self-signed, Windows SmartScreen may show an unknown-publisher prompt until SmartScreen reputation or a CA-issued certificate is established.
+> Binaries use a self-signed Authenticode certificate, so Windows SmartScreen may show an unknown-publisher warning.
 
 ## Running with CODESYS & FactoryForge
 
-### A. Start CODESYS PLC
+### A. CODESYS
 
 1. Open **CODESYS Control Win V3** (search from the Windows taskbar).
-2. Open the PLC project (`ricky-kiva/plc-water-tank`) in **CODESYS V3.5**.
-3. Build the PLC project: **Build → Generate Code** (`F11`).
-4. Configure communication settings (if needed):
+2. Open the PLC project in **CODESYS V3.5**.
+3. Build: **Build → Generate Code** (`F11`).
+4. Configure communication (if needed):
    - Select **Device** in the left **Devices** pane.
-   - Open **Communication Settings** → **Scan Network**, choose your PC name, and press **Enter** in the device path dropdown.
-   - Verify that both **Gateway** and your PC device icon display green indicators.
-5. Log in to the PLC: **Online → Login** (`Alt + F8`).
-6. Start PLC execution: **Debug → Start** (`F5`).
+   - Open **Communication Settings** → **Scan Network**, select your PC name, and press **Enter** in the dropdown.
+   - Confirm both **Gateway** and your PC show green indicators.
+5. Log in: **Online → Login** (`Alt + F8`).
+6. Start PLC: **Debug → Start** (`F5`).
 
-### B. Connect FactoryForge
+### B. FactoryForge
 
-1. Open **Command Prompt** or **PowerShell** and start the Modbus sidecar (replace `your-factory-forge-directory` with the actual path):
+1. Open **Command Prompt** or **PowerShell** and run (replace `your-factory-forge-directory` with your actual path):
    ```powershell
    your-factory-forge-directory\factoryforge-sidecar.exe connect --driver modbus-tcp -o host 127.0.0.1 -o port 5502
    ```
-2. Open **FactoryForge**.
-3. Click **Open Saved Scene** and select `simulation/tank_level_monitoring.json`.
-4. Confirm the driver status indicator in the top-right is green and shows `tank-level-monitoring`.
+2. Open **FactoryForge**, click **Open Saved Scene**, and choose `simulation/tank_level_monitoring.json`.
+3. Confirm the top-right driver indicator is green and shows `tank-level-monitoring`.
 
-### C. Launch the HMI
+### C. HMI
 
-Launch `ScadaHmiWaterTank.exe` (or run from source). By default, the HMI connects to Modbus TCP `127.0.0.1:502` (Unit ID `1`) per [`docs/contract/PLC_SCADA_Integration_Contract.md`](docs/contract/PLC_SCADA_Integration_Contract.md).
+Launch `ScadaHmiWaterTank.exe` (connects by default to `127.0.0.1:502`, Unit ID `1`; starts in standby mode if no PLC is present).
 
-## Getting Started (Development)
+## Development & Tests
 
 ```powershell
 dotnet restore ScadaHmiWaterTank.slnx
 dotnet build ScadaHmiWaterTank.slnx -c Release --no-restore -warnaserror
+dotnet test ScadaHmiWaterTank.slnx -c Release
 dotnet run --project ScadaHmiWaterTank.csproj
 ```
 
-To package a self-contained single-file `win-x64` executable and portable archive locally into `artifacts/`:
+Local standalone `win-x64` package build (output in `artifacts/`):
 
 ```powershell
 ./build/package.ps1 -SkipInstaller
 ```
 
-## Tests
-
-```powershell
-dotnet test ScadaHmiWaterTank.slnx -c Release
-```
-
-- **xUnit tests** — services, repository/migrations, Modbus register conversion, ViewModels, layout/input helpers, and packaging/resource checks (`234` tests).
-- **Reqnroll BDD tests** (`tests/ScadaHmiWaterTank.Tests/Features/`) — end-to-end Given–When–Then acceptance scenarios covering control, alarming, 10-second logging, communication recovery, and consistent SQLite backup (`10` scenarios).
-
-## Data & Configuration
+## Data Paths
 
 | Purpose | Default Location |
 |---|---|
-| Settings file | `%LOCALAPPDATA%\ScadaHmiWaterTank\settings.json` |
-| SQLite history database | `%LOCALAPPDATA%\ScadaHmiWaterTank\tank-history.db` |
-| Database backups | `%USERPROFILE%\Downloads` (configurable in Settings) |
+| Settings | `%LOCALAPPDATA%\ScadaHmiWaterTank\settings.json` |
+| SQLite history DB | `%LOCALAPPDATA%\ScadaHmiWaterTank\tank-history.db` |
+| Database backups | `%USERPROFILE%\Downloads` |
 
-## CI/CD, Release & Rollback
+## Release & Rollback
 
-- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** Restores, builds (`Release`, `-warnaserror`), runs split Unit and BDD `.trx` suites, and verifies unsigned portable packaging on `windows-latest`.
-- **Release ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** Triggered by `v*` SemVer tags matching `<Version>` in [`ScadaHmiWaterTank.csproj`](ScadaHmiWaterTank.csproj); builds, tests, compiles [`installer/ScadaHmiWaterTank.iss`](installer/ScadaHmiWaterTank.iss), Authenticode-signs `ScadaHmiWaterTank.exe` and the setup executable, writes `SHA256SUMS.txt`, and creates a GitHub Release using `docs/release-notes/<tag>.md`.
-- **Rollback:** Delete or demote the faulty GitHub Release (`gh release delete vX.Y.Z --yes`) and tag (`git push origin :refs/tags/vX.Y.Z`), direct operators to the prior verified release, and ship a patched version tag.
+- **CI / Release:** `.github/workflows/ci.yml` runs build, unit/BDD tests, and portable packaging; pushing a `v*` tag matching `<Version>` triggers `.github/workflows/release.yml` to build, test, sign, and publish installer + portable assets to GitHub Releases.
+- **Rollback:** Delete or demote the release (`gh release delete vX.Y.Z --yes`) and tag (`git push origin :refs/tags/vX.Y.Z`), roll operators back to the previous release, and tag a patched version.
 
 ## Attribution
 
