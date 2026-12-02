@@ -21,4 +21,8 @@
     <DataTemplate DataType="{x:Type vm:TrendViewModel}">
         <tiles:TrendTile />
     </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RateOfChangeTrendViewModel}">
+        <tiles:RateOfChangeTrendTile />
+    </DataTemplate>
 </ResourceDictionary>

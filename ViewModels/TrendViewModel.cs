@@ -10,8 +10,8 @@ namespace ScadaHmiWaterTank.ViewModels
 {
     public sealed partial class TrendViewModel : BentoTileViewModel, IDisposable
     {
-        private static readonly TimeSpan TrendWindow = TimeSpan.FromMinutes(10);
-        private static readonly TimeSpan LivePointInterval = TimeSpan.FromSeconds(1);
+        internal static readonly TimeSpan TrendWindow = TimeSpan.FromMinutes(10);
+        internal static readonly TimeSpan LivePointInterval = TimeSpan.FromSeconds(1);
 
         private readonly ITankLogRepository _repository;
         private readonly ITankMonitoringService _monitoringService;
@@ -111,13 +111,43 @@ namespace ScadaHmiWaterTank.ViewModels
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
         }
 
+        internal static bool AppendRollingPoint(
+            IList<TrendPoint> points,
+            DateTimeOffset timestamp,
+            double value)
+        {
+            if (!double.IsFinite(value))
+            {
+                return false;
+            }
+
+            if (points.Count > 0 && timestamp - points[^1].Timestamp < LivePointInterval)
+            {
+                return false;
+            }
+
+            points.Add(new TrendPoint(timestamp, value));
+
+            var cutoff = timestamp - TrendWindow;
+            while (points.Count > 0 && points[0].Timestamp < cutoff)
+            {
+                points.RemoveAt(0);
+            }
+
+            return true;
+        }
+
         private void OnSnapshotUpdated(object? sender, TankSnapshot snapshot)
         {
             _dispatcher.Invoke(() =>
             {
                 var now = _timeProvider.GetUtcNow();
                 UpdateThreshold(snapshot);
-                AddLivePoint(snapshot, now);
+                var timestamp = snapshot.Timestamp == default ? now : snapshot.Timestamp;
+                if (AppendRollingPoint(_points, timestamp, snapshot.TankLevel))
+                {
+                    UpdateSummaryLabels();
+                }
             });
         }
 
@@ -127,30 +157,6 @@ namespace ScadaHmiWaterTank.ViewModels
             {
                 AlarmThreshold = Math.Clamp(snapshot.AlarmThreshold, 0.0, 100.0);
             }
-        }
-
-        private void AddLivePoint(TankSnapshot snapshot, DateTimeOffset now)
-        {
-            if (!double.IsFinite(snapshot.TankLevel))
-            {
-                return;
-            }
-
-            var timestamp = snapshot.Timestamp == default ? now : snapshot.Timestamp;
-            if (_points.Count > 0 && timestamp - _points[^1].Timestamp < LivePointInterval)
-            {
-                return;
-            }
-
-            _points.Add(new TrendPoint(timestamp, snapshot.TankLevel));
-
-            var cutoff = timestamp - TrendWindow;
-            while (_points.Count > 0 && _points[0].Timestamp < cutoff)
-            {
-                _points.RemoveAt(0);
-            }
-
-            UpdateSummaryLabels();
         }
 
         private void UpdateSummaryLabels()

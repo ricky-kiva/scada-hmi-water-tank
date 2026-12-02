@@ -214,3 +214,64 @@ public sealed class TrendViewModelTests
         Assert.Equal(60.0, viewModel.Points[^1].TankLevel);
     }
 }
+
+public sealed class RateOfChangeTrendViewModelTests
+{
+    [Fact]
+    public void Snapshot_AppendsSignedRateWithoutTouchingRepository()
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(10));
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new RateOfChangeTrendViewModel(monitoring, new ImmediateUiDispatcher(), clock);
+
+        Assert.Equal("Rate of Change Trend", viewModel.Title);
+        Assert.Equal(2, viewModel.Span);
+        Assert.Equal("\uEC4A", viewModel.IconGlyph);
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevelRateOfChange = 1.8
+        });
+        clock.Advance(TimeSpan.FromSeconds(2));
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevelRateOfChange = -2.4
+        });
+
+        Assert.Equal([1.8, -2.4], viewModel.Points.Select(point => point.TankLevel));
+        Assert.Equal("2 samples", viewModel.SampleCountText);
+        Assert.Contains("-2", viewModel.LatestRateText);
+    }
+
+    [Fact]
+    public void Snapshot_TrimsRatePointsOlderThanTenMinutesAndIgnoresNonFinite()
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(10));
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new RateOfChangeTrendViewModel(monitoring, new ImmediateUiDispatcher(), clock);
+
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevelRateOfChange = 3.0
+        });
+        clock.Advance(TimeSpan.FromMinutes(11));
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevelRateOfChange = double.NaN
+        });
+        monitoring.RaiseSnapshot(new TankSnapshot
+        {
+            Timestamp = clock.GetUtcNow(),
+            TankLevelRateOfChange = 0.5
+        });
+
+        var remaining = Assert.Single(viewModel.Points);
+        Assert.Equal(0.5, remaining.TankLevel);
+    }
+}
