@@ -26,6 +26,7 @@
         <controls:TrendChart Grid.Row="1"
                              Points="{Binding Points}"
                              AlarmThreshold="{Binding AlarmThreshold}"
+                             ThemeReferenceBrush="{DynamicResource TileSurfaceBrush}"
                              MinHeight="156"
                              AutomationProperties.Name="Tank level history" />
 

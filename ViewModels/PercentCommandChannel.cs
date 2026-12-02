@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ScadaHmiWaterTank.ViewModels
 {
     /// <summary>
@@ -6,6 +8,29 @@ namespace ScadaHmiWaterTank.ViewModels
     /// </summary>
     internal sealed class PercentCommandChannel : IDisposable
     {
+        public static bool TryParseClampedPercent(string? raw, out double percent)
+        {
+            percent = 0.0;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            var cleaned = raw.Replace("%", string.Empty, StringComparison.Ordinal).Trim();
+            if (!double.TryParse(cleaned, NumberStyles.Float, CultureInfo.CurrentCulture, out var parsed)
+                && !double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+            {
+                return false;
+            }
+
+            if (!double.IsFinite(parsed))
+            {
+                return false;
+            }
+
+            percent = Math.Clamp(parsed, 0.0, 100.0);
+            return true;
+        }
         private readonly Func<double, Task> _write;
         private readonly TimeSpan _debounce;
         private readonly object _gate = new();

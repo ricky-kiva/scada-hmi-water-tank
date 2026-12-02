@@ -33,7 +33,7 @@ namespace ScadaHmiWaterTank.ViewModels
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher,
             TimeProvider timeProvider)
-            : base("trend", "Tank level trend (10 min)", 2, "\uE9D9")
+            : base("trend", "Tank Level Trend", 2, "\uE9D9")
         {
             ArgumentNullException.ThrowIfNull(repository);
             ArgumentNullException.ThrowIfNull(monitoringService);

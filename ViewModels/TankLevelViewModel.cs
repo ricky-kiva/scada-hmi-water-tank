@@ -10,7 +10,7 @@ namespace ScadaHmiWaterTank.ViewModels
         private readonly IUiDispatcher _dispatcher;
 
         public TankLevelViewModel(ITankMonitoringService monitoringService, IUiDispatcher dispatcher)
-            : base("tank", "Tank level", 1, "\uEC49")
+            : base("tank", "Tank Level", 1, "\uEC49")
         {
             ArgumentNullException.ThrowIfNull(monitoringService);
             ArgumentNullException.ThrowIfNull(dispatcher);
@@ -40,9 +40,6 @@ namespace ScadaHmiWaterTank.ViewModels
         [ObservableProperty]
         private string _rateOfChangeText = "Steady";
 
-        [ObservableProperty]
-        private string _thresholdText = "Limit 80.0 %";
-
         public void Dispose()
         {
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
@@ -65,7 +62,6 @@ namespace ScadaHmiWaterTank.ViewModels
             AlarmThreshold = threshold;
             IsAlarmActive = snapshot.Alarm.AlarmActive;
             LevelText = $"{level:0.0} %";
-            ThresholdText = $"Limit {threshold:0.0} %";
             RateOfChangeText = Math.Abs(rate) < 0.05
                 ? "Steady"
                 : rate > 0

@@ -16,7 +16,7 @@ namespace ScadaHmiWaterTank.ViewModels
             IMachineControlService controlService,
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher)
-            : base("machine", "Machine control", 1, "\uE768")
+            : base("machine", "Machine Control", 1, "\uE768")
         {
             ArgumentNullException.ThrowIfNull(controlService);
             ArgumentNullException.ThrowIfNull(monitoringService);
@@ -37,10 +37,13 @@ namespace ScadaHmiWaterTank.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CanStart))]
+        [NotifyPropertyChangedFor(nameof(CanToggle))]
+        [NotifyPropertyChangedFor(nameof(CircleLabel))]
         private bool _isRunning;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CanStart))]
+        [NotifyPropertyChangedFor(nameof(CanToggle))]
         private bool _isFault;
 
         [ObservableProperty]
@@ -50,12 +53,13 @@ namespace ScadaHmiWaterTank.ViewModels
         private string _stateText = "Stopped";
 
         [ObservableProperty]
-        private string _stateSubtitle = "Ready for Start command";
-
-        [ObservableProperty]
         private string _errorMessage = string.Empty;
 
         public bool CanStart => !IsRunning && !IsFault;
+
+        public bool CanToggle => IsRunning || !IsFault;
+
+        public string CircleLabel => IsRunning ? "Running" : "Stopped";
 
         public void Dispose()
         {
@@ -67,6 +71,18 @@ namespace ScadaHmiWaterTank.ViewModels
             _disposed = true;
             _monitoringService.SnapshotUpdated -= OnSnapshotUpdated;
             _monitoringService.ConnectionStateChanged -= OnConnectionStateChanged;
+        }
+
+        [RelayCommand]
+        private async Task ToggleAsync()
+        {
+            if (IsRunning)
+            {
+                await StopAsync();
+                return;
+            }
+
+            await StartAsync();
         }
 
         [RelayCommand]
@@ -125,12 +141,6 @@ namespace ScadaHmiWaterTank.ViewModels
                 MachineState.Running => "Running",
                 MachineState.Fault => "Fault",
                 _ => "Stopped"
-            };
-            StateSubtitle = snapshot.MachineState switch
-            {
-                MachineState.Running => "Valves follow Fill & Drain setpoints",
-                MachineState.Fault => "Outputs locked at 0 % until fault clears",
-                _ => "Outputs locked at 0 %"
             };
         }
     }

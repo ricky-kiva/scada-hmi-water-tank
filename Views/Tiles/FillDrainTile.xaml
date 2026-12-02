@@ -15,53 +15,43 @@
             </Grid.RowDefinitions>
 
             <!-- Fill Valve Channel -->
-            <Border Grid.Row="0" Style="{StaticResource RecessedPanelStyle}">
+            <Border Grid.Row="0" Style="{StaticResource RecessedPanelStyle}" Padding="10,8">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="6" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE74B;"
-                                       FontFamily="Segoe Fluent Icons"
-                                       FontSize="12"
-                                       Foreground="{StaticResource TelemetryAccentBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,6,0" />
-                            <TextBlock Text="Fill valve" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding ActualFillText}"
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE74B;"
+                                   FontFamily="Segoe Fluent Icons"
                                    FontSize="12"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TelemetryAccentBrush}"
                                    VerticalAlignment="Center"
-                                   Margin="0,0,12,0"
-                                   Typography.NumeralAlignment="Tabular" />
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding FillText}"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource TelemetryAccentBrush}"
-                                   VerticalAlignment="Center"
-                                   Typography.NumeralAlignment="Tabular" />
-                    </Grid>
+                                   Margin="0,0,6,0" />
+                        <TextBlock Text="Fill Valve" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
 
-                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                    <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0"
+                                Content="OFF"
+                                Command="{Binding FillOffCommand}"
+                                Style="{StaticResource SubtleActionButtonStyle}"
+                                Padding="8,4"
+                                MinWidth="44"
+                                AutomationProperties.Name="Fill off" />
+
                         <Slider x:Name="FillSlider"
-                                Grid.Column="0"
+                                Grid.Column="1"
+                                Margin="8,0"
                                 Minimum="0"
                                 Maximum="100"
                                 SmallChange="1"
@@ -70,64 +60,70 @@
                                 Value="{Binding FillCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 AutomationProperties.Name="Fill command"
                                 VerticalAlignment="Center" />
-                        <Button Grid.Column="2"
-                                Content="OFF"
-                                Command="{Binding FillOffCommand}"
-                                Style="{StaticResource SubtleActionButtonStyle}"
-                                MinWidth="64"
-                                AutomationProperties.Name="Fill off" />
+
+                        <TextBox Grid.Column="2"
+                                 Text="{Binding FillInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="54"
+                                 FontSize="16"
+                                 FontWeight="SemiBold"
+                                 TextAlignment="Right"
+                                 Padding="4,2"
+                                 VerticalContentAlignment="Center"
+                                 Typography.NumeralAlignment="Tabular"
+                                 GotKeyboardFocus="OnFillInputGotFocus"
+                                 LostKeyboardFocus="OnFillInputLostFocus"
+                                 KeyDown="OnFillInputKeyDown"
+                                 AutomationProperties.Name="Fill percentage input" />
+
+                        <TextBlock Grid.Column="3"
+                                   Text="%"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="3,0,0,0" />
                     </Grid>
                 </Grid>
             </Border>
 
             <!-- Drain Valve Channel -->
-            <Border Grid.Row="2" Style="{StaticResource RecessedPanelStyle}">
+            <Border Grid.Row="2" Style="{StaticResource RecessedPanelStyle}" Padding="10,8">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="6" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE74A;"
-                                       FontFamily="Segoe Fluent Icons"
-                                       FontSize="12"
-                                       Foreground="{StaticResource StatusWarningBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,6,0" />
-                            <TextBlock Text="Drain valve" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding ActualDrainText}"
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE74A;"
+                                   FontFamily="Segoe Fluent Icons"
                                    FontSize="12"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource StatusWarningBrush}"
                                    VerticalAlignment="Center"
-                                   Margin="0,0,12,0"
-                                   Typography.NumeralAlignment="Tabular" />
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding DrainText}"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource StatusWarningBrush}"
-                                   VerticalAlignment="Center"
-                                   Typography.NumeralAlignment="Tabular" />
-                    </Grid>
+                                   Margin="0,0,6,0" />
+                        <TextBlock Text="Drain Valve" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
 
-                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                    <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0"
+                                Content="OFF"
+                                Command="{Binding DrainOffCommand}"
+                                Style="{StaticResource SubtleActionButtonStyle}"
+                                Padding="8,4"
+                                MinWidth="44"
+                                AutomationProperties.Name="Drain off" />
+
                         <Slider x:Name="DrainSlider"
-                                Grid.Column="0"
+                                Grid.Column="1"
+                                Margin="8,0"
                                 Minimum="0"
                                 Maximum="100"
                                 SmallChange="1"
@@ -136,12 +132,28 @@
                                 Value="{Binding DrainCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 AutomationProperties.Name="Drain command"
                                 VerticalAlignment="Center" />
-                        <Button Grid.Column="2"
-                                Content="OFF"
-                                Command="{Binding DrainOffCommand}"
-                                Style="{StaticResource SubtleActionButtonStyle}"
-                                MinWidth="64"
-                                AutomationProperties.Name="Drain off" />
+
+                        <TextBox Grid.Column="2"
+                                 Text="{Binding DrainInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="54"
+                                 FontSize="16"
+                                 FontWeight="SemiBold"
+                                 TextAlignment="Right"
+                                 Padding="4,2"
+                                 VerticalContentAlignment="Center"
+                                 Typography.NumeralAlignment="Tabular"
+                                 GotKeyboardFocus="OnDrainInputGotFocus"
+                                 LostKeyboardFocus="OnDrainInputLostFocus"
+                                 KeyDown="OnDrainInputKeyDown"
+                                 AutomationProperties.Name="Drain percentage input" />
+
+                        <TextBlock Grid.Column="3"
+                                   Text="%"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="3,0,0,0" />
                     </Grid>
                 </Grid>
             </Border>

@@ -7,90 +7,90 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" VerticalAlignment="Center">
-            <Border CornerRadius="8" Padding="12,10" BorderThickness="1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
+        <Button Grid.Row="0"
+                Command="{Binding ToggleCommand}"
+                IsEnabled="{Binding CanToggle}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="148"
+                Height="148"
+                Cursor="Hand"
+                AutomationProperties.Name="{Binding CircleLabel}"
+                ToolTip="Click to toggle machine Start / Stop">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Ellipse x:Name="OuterRing"
+                                 StrokeThickness="3"
+                                 Stroke="{DynamicResource LampIdleBorderBrush}"
+                                 Fill="{DynamicResource LampIdleFillBrush}" />
+                        <Ellipse x:Name="InnerHighlight"
+                                 Margin="6"
+                                 StrokeThickness="1"
+                                 Stroke="{DynamicResource TileBorderBrush}"
+                                 Fill="Transparent" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="StateIcon"
+                                       FontFamily="Segoe Fluent Icons"
+                                       FontSize="22"
+                                       Text="&#xE7E8;"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,0,0,6" />
+                            <TextBlock x:Name="StateLabel"
+                                       Text="{Binding CircleLabel}"
+                                       FontSize="17"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                            <Setter TargetName="OuterRing" Property="Fill" Value="{DynamicResource StatusSuccessBrush}" />
+                            <Setter TargetName="OuterRing" Property="Stroke" Value="{DynamicResource StatusSuccessBorderBrush}" />
+                            <Setter TargetName="InnerHighlight" Property="Stroke" Value="#44FFFFFF" />
+                            <Setter TargetName="StateIcon" Property="Text" Value="&#xE768;" />
+                            <Setter TargetName="StateIcon" Property="Foreground" Value="#FFFFFF" />
+                            <Setter TargetName="StateLabel" Property="Foreground" Value="#FFFFFF" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsFault}" Value="True">
+                            <Setter TargetName="OuterRing" Property="Stroke" Value="{DynamicResource StatusCriticalBrush}" />
+                            <Setter TargetName="StateIcon" Property="Text" Value="&#xE7BA;" />
+                            <Setter TargetName="StateIcon" Property="Foreground" Value="{DynamicResource StatusCriticalBrush}" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="OuterRing" Property="Opacity" Value="0.9" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="OuterRing" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
+
+        <StackPanel Grid.Row="1" Margin="0,6,0,0">
+            <TextBlock Text="Tank fault active — start disabled"
+                       HorizontalAlignment="Center"
+                       FontSize="11"
+                       Foreground="{DynamicResource StatusCriticalBrush}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource StatusSuccessSoftBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource StatusSuccessBorderBrush}" />
-                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsFault}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
+                                <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Border.Style>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Grid.Column="0"
-                               FontFamily="Segoe Fluent Icons"
-                               FontSize="22"
-                               VerticalAlignment="Center"
-                               Margin="0,0,12,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="&#xE71A;" />
-                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                        <Setter Property="Text" Value="&#xE768;" />
-                                        <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsFault}" Value="True">
-                                        <Setter Property="Text" Value="&#xE7BA;" />
-                                        <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding StateText}" FontSize="22" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding StateSubtitle}"
-                                   FontSize="12"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   TextWrapping="Wrap"
-                                   TextTrimming="None"
-                                   Margin="0,2,0,0" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-        </StackPanel>
-
-        <StackPanel Grid.Row="1">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Button Grid.Column="0"
-                        Content="Start"
-                        Command="{Binding StartCommand}"
-                        IsEnabled="{Binding CanStart}"
-                        Style="{StaticResource PrimaryActionButtonStyle}"
-                        AutomationProperties.Name="Start machine" />
-                <Button Grid.Column="2"
-                        Content="Stop"
-                        Command="{Binding StopCommand}"
-                        Style="{StaticResource SubtleActionButtonStyle}"
-                        AutomationProperties.Name="Stop machine" />
-            </Grid>
+                </TextBlock.Style>
+            </TextBlock>
 
             <TextBlock Text="{Binding ErrorMessage}"
                        Style="{StaticResource CollapsibleErrorTextStyle}"
-                       Margin="0,8,0,0" />
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,0" />
         </StackPanel>
     </Grid>
 </UserControl>

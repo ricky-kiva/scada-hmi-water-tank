@@ -16,8 +16,6 @@ namespace ScadaHmiWaterTank.ViewModels
         private bool _disposed;
         private double _fillCommand;
         private double _drainCommand;
-        private double _actualFillOutput;
-        private double _actualDrainOutput;
 
         public FillDrainViewModel(
             IMachineControlService controlService,
@@ -32,7 +30,7 @@ namespace ScadaHmiWaterTank.ViewModels
             ITankMonitoringService monitoringService,
             IUiDispatcher dispatcher,
             TimeSpan debounce)
-            : base("fill-drain", "Fill & drain valves", 2, "\uE9E9")
+            : base("fill-drain", "Fill & Drain Valves", 1, "\uE9E9")
         {
             ArgumentNullException.ThrowIfNull(controlService);
             ArgumentNullException.ThrowIfNull(monitoringService);
@@ -75,7 +73,11 @@ namespace ScadaHmiWaterTank.ViewModels
                 }
 
                 OnPropertyChanged(nameof(FillText));
-                OnPropertyChanged(nameof(IsFillCommandActive));
+                if (!IsEditingFill)
+                {
+                    FillInputText = $"{clamped:0.0}";
+                }
+
                 if (!_suppressSchedule)
                 {
                     _fillChannel.Schedule(clamped);
@@ -100,7 +102,11 @@ namespace ScadaHmiWaterTank.ViewModels
                 }
 
                 OnPropertyChanged(nameof(DrainText));
-                OnPropertyChanged(nameof(IsDrainCommandActive));
+                if (!IsEditingDrain)
+                {
+                    DrainInputText = $"{clamped:0.0}";
+                }
+
                 if (!_suppressSchedule)
                 {
                     _drainChannel.Schedule(clamped);
@@ -112,16 +118,46 @@ namespace ScadaHmiWaterTank.ViewModels
 
         public string DrainText => $"{DrainCommand:0.0} %";
 
-        public string ActualFillText => $"Actual {_actualFillOutput:0.0} %";
+        [ObservableProperty]
+        private string _fillInputText = "0.0";
 
-        public string ActualDrainText => $"Actual {_actualDrainOutput:0.0} %";
-
-        public bool IsFillCommandActive => FillCommand > 0.0;
-
-        public bool IsDrainCommandActive => DrainCommand > 0.0;
+        [ObservableProperty]
+        private string _drainInputText = "0.0";
 
         [ObservableProperty]
         private string _errorMessage = string.Empty;
+
+        public bool IsEditingFill { get; set; }
+
+        public bool IsEditingDrain { get; set; }
+
+        public async Task CommitFillInputAsync()
+        {
+            IsEditingFill = false;
+            if (!PercentCommandChannel.TryParseClampedPercent(FillInputText, out var parsed))
+            {
+                FillInputText = $"{FillCommand:0.0}";
+                return;
+            }
+
+            SetFillWithoutScheduling(parsed);
+            FillInputText = $"{parsed:0.0}";
+            await _fillChannel.WriteImmediateAsync(parsed);
+        }
+
+        public async Task CommitDrainInputAsync()
+        {
+            IsEditingDrain = false;
+            if (!PercentCommandChannel.TryParseClampedPercent(DrainInputText, out var parsed))
+            {
+                DrainInputText = $"{DrainCommand:0.0}";
+                return;
+            }
+
+            SetDrainWithoutScheduling(parsed);
+            DrainInputText = $"{parsed:0.0}";
+            await _drainChannel.WriteImmediateAsync(parsed);
+        }
 
         public async Task FlushFillAsync()
         {
@@ -158,14 +194,18 @@ namespace ScadaHmiWaterTank.ViewModels
         [RelayCommand]
         private async Task FillOffAsync()
         {
+            IsEditingFill = false;
             SetFillWithoutScheduling(0);
+            FillInputText = $"{0.0:0.0}";
             await _fillChannel.WriteImmediateAsync(0);
         }
 
         [RelayCommand]
         private async Task DrainOffAsync()
         {
+            IsEditingDrain = false;
             SetDrainWithoutScheduling(0);
+            DrainInputText = $"{0.0:0.0}";
             await _drainChannel.WriteImmediateAsync(0);
         }
 
@@ -202,24 +242,15 @@ namespace ScadaHmiWaterTank.ViewModels
 
         private void ApplySnapshot(TankSnapshot snapshot)
         {
-            if (!_fillChannel.HasPending)
+            if (!_fillChannel.HasPending && !IsEditingFill)
             {
                 SetFillWithoutScheduling(snapshot.FillCommand);
             }
 
-            if (!_drainChannel.HasPending)
+            if (!_drainChannel.HasPending && !IsEditingDrain)
             {
                 SetDrainWithoutScheduling(snapshot.DrainCommand);
             }
-
-            _actualFillOutput = double.IsFinite(snapshot.ActualFillOutput)
-                ? Math.Clamp(snapshot.ActualFillOutput, 0.0, 100.0)
-                : 0.0;
-            _actualDrainOutput = double.IsFinite(snapshot.ActualDrainOutput)
-                ? Math.Clamp(snapshot.ActualDrainOutput, 0.0, 100.0)
-                : 0.0;
-            OnPropertyChanged(nameof(ActualFillText));
-            OnPropertyChanged(nameof(ActualDrainText));
         }
 
         private void OnWriteFailed(object? sender, string message)

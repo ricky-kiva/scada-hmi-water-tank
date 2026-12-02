@@ -25,18 +25,22 @@ namespace ScadaHmiWaterTank.Controls
             typeof(TrendChart),
             new FrameworkPropertyMetadata(80.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+        public static readonly DependencyProperty ThemeReferenceBrushProperty = DependencyProperty.Register(
+            nameof(ThemeReferenceBrush),
+            typeof(Brush),
+            typeof(TrendChart),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
         private static readonly Typeface LabelTypeface = new("Segoe UI Variable Text, Segoe UI");
         private static readonly Brush DefaultLabelBrush = CreateFrozenBrush(Color.FromRgb(0x52, 0x60, 0x75));
         private static readonly Brush DefaultLineBrush = CreateFrozenBrush(Color.FromRgb(0x00, 0x67, 0xC0));
         private static readonly Brush DefaultAreaBrush = CreateFrozenGradientBrush(
             Color.FromArgb(0x38, 0x00, 0x67, 0xC0),
             Color.FromArgb(0x03, 0x00, 0x67, 0xC0));
-        private static readonly Brush DefaultGridBrush = CreateFrozenBrush(Color.FromArgb(0x28, 0x52, 0x60, 0x75));
         private static readonly Brush DefaultThresholdBrush = CreateFrozenBrush(Color.FromRgb(0xB4, 0x53, 0x09));
         private static readonly Brush TooltipBackgroundBrush = CreateFrozenBrush(Color.FromRgb(0x15, 0x1B, 0x26));
         private static readonly Brush TooltipForegroundBrush = Brushes.White;
 
-        private static readonly Pen GridPen = CreateFrozenPen(DefaultGridBrush, 1.0);
         private static readonly Pen ThresholdPen = CreateFrozenDashedPen(DefaultThresholdBrush, 1.25);
         private static readonly Pen CrosshairPen = CreateFrozenDashedPen(DefaultLabelBrush, 1.0);
         private static readonly Pen CurvePen = CreateFrozenPen(DefaultLineBrush, 2.0);
@@ -65,6 +69,12 @@ namespace ScadaHmiWaterTank.Controls
             set => SetValue(AlarmThresholdProperty, value);
         }
 
+        public Brush? ThemeReferenceBrush
+        {
+            get => (Brush?)GetValue(ThemeReferenceBrushProperty);
+            set => SetValue(ThemeReferenceBrushProperty, value);
+        }
+
         protected override void OnRender(DrawingContext drawingContext)
         {
             const double left = 38;
@@ -81,9 +91,12 @@ namespace ScadaHmiWaterTank.Controls
 
             var plotRect = new Rect(left, top, plotWidth, plotHeight);
             var labelBrush = TryFindResource("TextSecondaryBrush") as Brush ?? DefaultLabelBrush;
+            var gridBrush = TryFindResource("TileBorderBrush") as Brush ?? DefaultLabelBrush;
+            var gridPen = new Pen(gridBrush, 1.0) { DashStyle = DashStyles.Solid };
+            gridPen.Freeze();
             var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-            DrawGridAndYAxis(drawingContext, plotRect, labelBrush, pixelsPerDip);
+            DrawGridAndYAxis(drawingContext, plotRect, labelBrush, gridPen, pixelsPerDip);
             DrawThresholdLine(drawingContext, plotRect, pixelsPerDip);
 
             var points = Points?.Where(point => double.IsFinite(point.TankLevel)).ToList();
@@ -135,12 +148,13 @@ namespace ScadaHmiWaterTank.Controls
             DrawingContext drawingContext,
             Rect plotRect,
             Brush labelBrush,
+            Pen gridPen,
             double pixelsPerDip)
         {
             for (var value = 0; value <= 100; value += 25)
             {
                 var y = ProjectY(value, plotRect);
-                drawingContext.DrawLine(GridPen, new Point(plotRect.Left, y), new Point(plotRect.Right, y));
+                drawingContext.DrawLine(gridPen, new Point(plotRect.Left, y), new Point(plotRect.Right, y));
 
                 if (value % 50 == 0)
                 {
@@ -282,8 +296,10 @@ namespace ScadaHmiWaterTank.Controls
                 new Point(nearest.ScreenPoint.X, plotRect.Bottom));
             drawingContext.DrawEllipse(DefaultLineBrush, DotOutlinePen, nearest.ScreenPoint, 5.0, 5.0);
 
+            var tooltipBg = TryFindResource("TextPrimaryBrush") as Brush ?? TooltipBackgroundBrush;
+            var tooltipFg = TryFindResource("TileSurfaceBrush") as Brush ?? TooltipForegroundBrush;
             var readout = $"{nearest.Data.Timestamp.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)}  {nearest.Data.TankLevel:0.0} %";
-            var text = CreateFormattedText(readout, 11, TooltipForegroundBrush, pixelsPerDip);
+            var text = CreateFormattedText(readout, 11, tooltipFg, pixelsPerDip);
             const double padX = 8;
             const double padY = 4;
             var boxWidth = text.Width + padX * 2;
@@ -292,7 +308,7 @@ namespace ScadaHmiWaterTank.Controls
             var boxY = Math.Max(plotRect.Top + 2, nearest.ScreenPoint.Y - boxHeight - 10);
 
             drawingContext.DrawRoundedRectangle(
-                TooltipBackgroundBrush,
+                tooltipBg,
                 null,
                 new Rect(boxX, boxY, boxWidth, boxHeight),
                 4,

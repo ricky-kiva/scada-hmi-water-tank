@@ -183,4 +183,34 @@ public sealed class TrendViewModelTests
             viewModel.LatestLevelText);
         Assert.Equal("1 sample", viewModel.SampleCountText);
     }
+
+    [Fact]
+    public async Task InitializeAsync_WithSixtySecondLoggingIntervalHistory_LoadsAndAppendsLivePoints()
+    {
+        var clock = new FakeTimeProvider();
+        clock.Advance(TimeSpan.FromHours(10));
+        var now = clock.GetUtcNow();
+        var repository = new FakeTankLogRepository();
+        for (var minute = 5; minute >= 1; minute--)
+        {
+            repository.Rows.Add(new TankLogEntry(now.AddMinutes(-minute), 30 + minute * 5, 0, 0, false, false));
+        }
+
+        var monitoring = new FakeTankMonitoringService();
+        var viewModel = new TrendViewModel(
+            repository,
+            monitoring,
+            new ImmediateUiDispatcher(),
+            clock);
+
+        Assert.Equal("Tank Level Trend", viewModel.Title);
+        await viewModel.InitializeAsync();
+        Assert.Equal(5, viewModel.Points.Count);
+
+        clock.Advance(TimeSpan.FromSeconds(2));
+        monitoring.RaiseSnapshot(new TankSnapshot { Timestamp = clock.GetUtcNow(), TankLevel = 60.0 });
+
+        Assert.Equal(6, viewModel.Points.Count);
+        Assert.Equal(60.0, viewModel.Points[^1].TankLevel);
+    }
 }

@@ -5,112 +5,157 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Annunciator Beacon & Summary -->
-        <Grid Grid.Row="0" VerticalAlignment="Center">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- Outer Halo + Beacon Badge (distinct shape & icon, never color alone) -->
-            <Border Grid.Column="0"
-                    Width="62"
-                    Height="62"
-                    CornerRadius="31"
-                    BorderThickness="2"
-                    VerticalAlignment="Center">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource StatusSuccessSoftBrush}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource StatusSuccessBorderBrush}" />
+        <!-- Top-View Industrial Alarm Lamp -->
+        <Grid Grid.Row="0"
+              Width="136"
+              Height="136"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              AutomationProperties.Name="{Binding LampText}">
+            <!-- Slow Pulse Halo Ring (active during alarm) -->
+            <Ellipse x:Name="PulseHalo"
+                     Fill="{DynamicResource StatusCriticalBrush}"
+                     Opacity="0">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding AlarmActive}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBrush}" />
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="PulseStoryboard">
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                             From="0.18"
+                                                             To="0.52"
+                                                             Duration="0:0:1.1" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="PulseStoryboard" />
+                                </DataTrigger.ExitActions>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </Border.Style>
+                </Ellipse.Style>
+            </Ellipse>
 
-                <TextBlock FontFamily="Segoe Fluent Icons"
-                           FontSize="24"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Text" Value="&#xE73E;" />
-                            <Setter Property="Foreground" Value="{StaticResource StatusSuccessBrush}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HighLevelAlarm}" Value="True">
-                                    <Setter Property="Text" Value="&#xE7BA;" />
-                                    <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding TankFault}" Value="True">
-                                    <Setter Property="Text" Value="&#xEA39;" />
-                                    <Setter Property="Foreground" Value="{StaticResource StatusCriticalBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Border>
+            <!-- Lamp Outer Housing Ring -->
+            <Ellipse Margin="10"
+                     StrokeThickness="3"
+                     Stroke="{DynamicResource LampIdleBorderBrush}"
+                     Fill="{DynamicResource TileSubtleSurfaceBrush}" />
 
-            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding StatusText}" FontSize="22" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding AlarmCodeText}"
+            <!-- Top-View Fresnel Lens Dome -->
+            <Ellipse x:Name="LampLens" Margin="18" StrokeThickness="2">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{DynamicResource LampIdleFillBrush}" />
+                        <Setter Property="Stroke" Value="{DynamicResource LampIdleBorderBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                <Setter Property="Fill">
+                                    <Setter.Value>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#FF6B5B" Offset="0.0" />
+                                            <GradientStop Color="#D92D20" Offset="0.68" />
+                                            <GradientStop Color="#9A1B12" Offset="1.0" />
+                                        </RadialGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="Stroke" Value="#F97066" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+
+            <!-- Inner Lens Specular Ring -->
+            <Ellipse Margin="26"
+                     StrokeThickness="1"
+                     Stroke="#33FFFFFF"
+                     IsHitTestVisible="False" />
+
+            <!-- Centered Lamp Status Text -->
+            <TextBlock Text="{Binding LampText}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       Margin="24,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding AlarmActive}" Value="True">
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+
+        <!-- Alarm Threshold Slider + Editable Percentage -->
+        <Border Grid.Row="1" Style="{StaticResource RecessedPanelStyle}" Padding="10,6" Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="Limit"
                            FontSize="12"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           Margin="0,2,0,0" />
-            </StackPanel>
-        </Grid>
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
 
-        <!-- PLC Alarm Flags Breakdown -->
-        <Grid Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="8" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+                <Slider x:Name="ThresholdSlider"
+                        Grid.Column="1"
+                        Minimum="0"
+                        Maximum="100"
+                        SmallChange="1"
+                        LargeChange="5"
+                        IsMoveToPointEnabled="True"
+                        Value="{Binding AlarmThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        AutomationProperties.Name="Alarm threshold"
+                        VerticalAlignment="Center" />
 
-            <Border Grid.Row="0" CornerRadius="6" Padding="10,6" BorderThickness="1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding TankFault}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid>
-                    <TextBlock Text="Tank fault" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding FaultText}" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" />
-                </Grid>
-            </Border>
+                <TextBox Grid.Column="2"
+                         Text="{Binding ThresholdInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Width="50"
+                         Margin="8,0,0,0"
+                         FontSize="14"
+                         FontWeight="SemiBold"
+                         TextAlignment="Right"
+                         Padding="4,2"
+                         VerticalContentAlignment="Center"
+                         Typography.NumeralAlignment="Tabular"
+                         GotKeyboardFocus="OnThresholdInputGotFocus"
+                         LostKeyboardFocus="OnThresholdInputLostFocus"
+                         KeyDown="OnThresholdInputKeyDown"
+                         AutomationProperties.Name="Alarm threshold percentage input" />
 
-            <Border Grid.Row="2" CornerRadius="6" Padding="10,6" BorderThickness="1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource TileSubtleSurfaceBrush}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource TileBorderBrush}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HighLevelAlarm}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource StatusCriticalSoftBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource StatusCriticalBorderBrush}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid>
-                    <TextBlock Text="High level" Style="{StaticResource FieldLabelStyle}" Margin="0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding HighLevelText}" HorizontalAlignment="Right" FontSize="12" FontWeight="SemiBold" />
-                </Grid>
-            </Border>
-        </Grid>
+                <TextBlock Grid.Column="3"
+                           Text="%"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="3,0,0,0" />
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   Style="{StaticResource CollapsibleErrorTextStyle}"
+                   Margin="0,6,0,0" />
     </Grid>
 </UserControl>
