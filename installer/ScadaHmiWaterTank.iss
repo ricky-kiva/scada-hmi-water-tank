@@ -3,7 +3,7 @@
 ;   ISCC.exe /DAppVersion=1.0.0 /DSourceDir=...\artifacts\ScadaHmiWaterTank-1.0.0-win-x64 /O...\artifacts installer\ScadaHmiWaterTank.iss
 ; Installs per user (no elevation) and never writes to user data directories.
 
-#define AppName "ScadaHmiWaterTank"
+#define AppName "Simple SCADA HMI Water Tank"
 #define AppExeName "ScadaHmiWaterTank.exe"
 #define AppPublisher "Ricky Kiva"
 #define AppId "{{1A8671A2-9294-4CE4-A961-A8B9A5DF7091}"
@@ -23,7 +23,7 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 DefaultDirName={localappdata}\Programs\ScadaHmiWaterTank
-DefaultGroupName=ScadaHmiWaterTank
+DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
